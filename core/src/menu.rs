@@ -247,7 +247,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 15, SUB + 16, SUB + 17, SUB + 18, 2, 10, 3, 40, 4, 11]),
     ("Character", "Switch character, play as someone else, your clothes", &[76, 77, SUB + 19, SUB + 24]),
     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
-    ("World", "ESP, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, 41, TOGGLE + 22, 31, TOGGLE + 15, TOGGLE + 14, SUB + 20, SUB + 21, TOGGLE + 40, TOGGLE + 41]),
+    ("World", "ESP, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, 41, TOGGLE + 22, 31, TOGGLE + 46, TOGGLE + 15, TOGGLE + 14, SUB + 20, SUB + 21, TOGGLE + 40, TOGGLE + 41]),
     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
     ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
@@ -1002,11 +1002,17 @@ fn step1(v: usize, n: usize, fwd: bool) -> usize {
 const TIMES: [(i32, &str); 4] = [(7, "morning"), (12, "noon"), (19, "evening"), (0, "midnight")];
 static TIME: AtomicUsize = AtomicUsize::new(0);
 
+/// The hour of the time of day picked on the World page, if one is.
+pub(crate) fn picked_hour() -> Option<u32> {
+    TIMES.get(TIME.load(Ordering::Relaxed).wrapping_sub(1)).map(|t| t.0 as u32)
+}
+
 fn time_of_day(g: &Game, fwd: bool) -> String {
     let k = step1(TIME.load(Ordering::Relaxed), TIMES.len(), fwd);
     TIME.store(k, Ordering::Relaxed);
     let (h, name) = TIMES[k - 1];
     crate::player::set_time(g, h);
+    crate::toggles::CLOCK_MIN.store(h as u32 * 60, Ordering::Relaxed);
     format!("time: {name} ({h}:00)")
 }
 

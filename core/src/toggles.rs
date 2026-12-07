@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 46] = [
+pub const NAMES: [&str; 47] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -54,6 +54,7 @@ pub const NAMES: [&str; 46] = [
     "Vignette",
     "Cruise control",
     "Rainbow paint",
+    "Fast clock",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -101,11 +102,18 @@ const NO_BARS: usize = 42;
 pub const VIGNETTE_BIT: usize = 43;
 pub const CRUISE: usize = 44;
 pub const RAINBOW: usize = 45;
+pub const FAST_CLOCK: usize = 46;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 2] = [
+pub const MORE_HELP: [&str; 3] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
+    "A whole day goes by in four minutes",
 ];
+const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
+/// Game minutes a real second adds with Fast clock on: 24 h in 4 min.
+pub const CLOCK_STEP_MIN: u32 = 6;
+/// Fast clock time of day in minutes; starts at the picked time of day, else 12:00.
+pub static CLOCK_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
 static CRUISE_AT: AtomicU32 = AtomicU32::new(0);
 pub static DEV_OFF: AtomicU32 = AtomicU32::new(0);
 pub const DEV_SPEEDO: u32 = 1;
@@ -479,6 +487,11 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         NO_BARS if !dev_off(DEV_BARS) => no_bars(),
         VIGNETTE_BIT => vignette(!dev_off(DEV_VIGNETTE)),
         CRUISE => cruise(c, first),
+        FAST_CLOCK if slow => {
+            let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
+            CLOCK_MIN.store(m, Ordering::Relaxed);
+            native(SET_CLOCK_TIME, &[u64::from(m / 60), u64::from(m % 60), 0, 0]);
+        }
         CAR_FIX if slow => c.veh.into_iter().for_each(|v| ent(SET_VEHICLE_FIXED, v, &[])),
         CAR_CLEAN if sticky => c.veh.into_iter().for_each(|v| {
             ent(RESET_ALL_VEHICLE_DIRT, v, &[]);
@@ -771,6 +784,12 @@ const DECALS: [u32; 14] = [
     0xFB7C_BAE9, 0x94AD_7EE9, 0xBF73_69A1, 0x7549_1AE1, 0x15C3_FB77, 0x1E52_3A91,
 ];
 const TINTS: [[f32; 3]; 4] = [[0.69, 0.518, 0.192], [0.35, 0.25, 0.15], [0.45, 0.38, 0.28], [0.25, 0.2, 0.14]];
+
+/// The Fast clock minute after `m` (u32::MAX: not started yet).
+pub fn next_clock(m: u32) -> u32 {
+    let start = if m == u32::MAX { crate::menu::picked_hour().unwrap_or(12) * 60 } else { m };
+    (start + CLOCK_STEP_MIN) % (24 * 60)
+}
 
 /// What Cruise control does at `speed` m/s when it holds `want` m/s: Some(new hold) or None to let go.
 pub fn cruise_step(want: f32, speed: f32) -> Option<f32> {
@@ -1216,6 +1235,13 @@ mod tests {
     }
 
     #[test]
+    fn fast_clock_steps_and_wraps() {
+        assert_eq!(super::next_clock(23 * 60 + 58), 4);
+        assert_eq!(super::next_clock(600), 600 + super::CLOCK_STEP_MIN);
+        assert_eq!(24 * 60 / super::CLOCK_STEP_MIN, 240, "a day in four minutes at one step a second");
+    }
+
+    #[test]
     fn rainbow_goes_round_the_wheel_without_greys() {
         let c = vec![(0, 3, [20, 20, 220]), (1, 9, [128, 128, 128]), (2, 1, [230, 10, 10]), (3, 7, [10, 10, 12]), (4, 2, [10, 200, 30])];
         assert_eq!(super::by_hue(c), [1, 2, 3]);
@@ -1224,7 +1250,7 @@ mod tests {
     #[test]
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
-        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint"]);
+        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint", "Fast clock"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE);
         assert!(!is_on(CRUISE));
