@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 45] = [
+pub const NAMES: [&str; 46] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -53,6 +53,7 @@ pub const NAMES: [&str; 45] = [
     "No black bars",
     "Vignette",
     "Cruise control",
+    "Rainbow paint",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -99,9 +100,11 @@ pub const ANYONE_DIES: usize = 41;
 const NO_BARS: usize = 42;
 pub const VIGNETTE_BIT: usize = 43;
 pub const CRUISE: usize = 44;
+pub const RAINBOW: usize = 45;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 1] = [
+pub const MORE_HELP: [&str; 2] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
+    "The car you are in changes colour every second",
 ];
 static CRUISE_AT: AtomicU32 = AtomicU32::new(0);
 pub static DEV_OFF: AtomicU32 = AtomicU32::new(0);
@@ -799,6 +802,58 @@ fn cruise(c: &Ctx, first: bool) {
     }
 }
 
+/// Rainbow paint: every second the car you sit in takes the next colour around the colour wheel.
+pub fn rainbow_tick(g: &crate::locate::Game) {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    static HUES: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+    static AT: AtomicU32 = AtomicU32::new(0);
+    let now = now_ms();
+    if !is_on(RAINBOW) || now < NEXT.load(Ordering::Relaxed) {
+        return;
+    }
+    NEXT.store(now + 1000, Ordering::Relaxed);
+    if !in_vehicle() {
+        return;
+    }
+    let Some(v) = crate::spawn::nearest_vehicle(g, 3.0) else { return };
+    let mut hues = HUES.lock().unwrap();
+    if hues.is_empty() {
+        *hues = by_hue(crate::spawn::paint_colours(g));
+    }
+    if hues.is_empty() {
+        return;
+    }
+    let k = AT.fetch_add(1, Ordering::Relaxed) as usize % hues.len();
+    crate::spawn::set_paint(g, v, Some(hues[k]));
+}
+
+/// Bright paints in colour-wheel order, one per step of the wheel (greys and dark ones left out).
+pub fn by_hue(colours: Vec<(u16, u32, [u8; 3])>) -> Vec<u32> {
+    let mut v: Vec<(f32, u32)> = colours
+        .into_iter()
+        .filter_map(|(_, h, c)| {
+            let [r, g, b] = c.map(|x| f32::from(x) / 255.0);
+            let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+            if max < 0.35 || max - min < 0.35 {
+                return None;
+            }
+            let d = max - min;
+            let hue = if max == r { ((g - b) / d).rem_euclid(6.0) } else if max == g { (b - r) / d + 2.0 } else { (r - g) / d + 4.0 };
+            Some((hue, h))
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out: Vec<u32> = Vec::new();
+    let mut last = -1.0;
+    for (hue, h) in v {
+        if hue - last >= 0.25 {
+            out.push(h);
+            last = hue;
+        }
+    }
+    out
+}
+
 fn rnd() -> f32 {
     (crate::spawn::random() >> 40) as f32 / (1u64 << 24) as f32
 }
@@ -1161,9 +1216,15 @@ mod tests {
     }
 
     #[test]
+    fn rainbow_goes_round_the_wheel_without_greys() {
+        let c = vec![(0, 3, [20, 20, 220]), (1, 9, [128, 128, 128]), (2, 1, [230, 10, 10]), (3, 7, [10, 10, 12]), (4, 2, [10, 200, 30])];
+        assert_eq!(super::by_hue(c), [1, 2, 3]);
+    }
+
+    #[test]
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
-        assert_eq!(NAMES[CRUISE..], ["Cruise control"]);
+        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE);
         assert!(!is_on(CRUISE));

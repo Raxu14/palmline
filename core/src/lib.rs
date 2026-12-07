@@ -151,6 +151,7 @@ fn run() {
             wanted::tick(&g);
             wallet::tick(&g);
             toggles::run_tick(&g);
+            toggles::rainbow_tick(&g);
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
