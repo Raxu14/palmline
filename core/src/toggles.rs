@@ -407,7 +407,7 @@ pub fn bits() -> u64 {
 }
 
 pub fn set_bits(b: u64) {
-    ON.store(b & ((1 << NAMES.len()) - 1) & !(1 << CRUISE) & !(1 << FREECAM) & !(1 << POWER) & !(1 << JETPACK) & !(1 << RIOT) & !(1 << ANYONE_DIES), Ordering::Relaxed);
+    ON.store(b & ((1 << NAMES.len()) - 1) & !(1 << CRUISE) & !(1 << FREEZE_CAR) & !(1 << FREECAM) & !(1 << POWER) & !(1 << JETPACK) & !(1 << RIOT) & !(1 << ANYONE_DIES), Ordering::Relaxed);
 }
 
 fn law() -> u64 {
@@ -1339,8 +1339,8 @@ mod tests {
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
         assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
-        set_bits(1 << CRUISE | 1 << COORDS);
-        assert!(!is_on(CRUISE) && is_on(COORDS));
+        set_bits(1 << CRUISE | 1 << COORDS | 1 << FREEZE_CAR);
+        assert!(!is_on(CRUISE) && is_on(COORDS) && !is_on(FREEZE_CAR), "a restart does not freeze the next car");
         set_bits(0);
         assert_eq!(coords_text(), None);
     }
