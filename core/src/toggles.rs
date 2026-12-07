@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 50] = [
+pub const NAMES: [&str; 51] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -58,6 +58,7 @@ pub const NAMES: [&str; 50] = [
     "Show coordinates",
     "Invisible car",
     "Freeze car",
+    "Super jump",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -109,15 +110,22 @@ pub const FAST_CLOCK: usize = 46;
 pub const COORDS: usize = 47;
 pub const HIDE_CAR: usize = 48;
 pub const FREEZE_CAR: usize = 49;
+pub const SUPER_JUMP: usize = 50;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 6] = [
+pub const MORE_HELP: [&str; 7] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
     "Where you stand (x, y, z) and which way you face, while the menu is closed",
     "The car you are in cannot be seen; it shows again when you turn this off",
     "The car you are in stays where it is, even in the air, until you turn this off",
+    "Jumps go as high as a roof; turn on No fall damage too",
 ];
+/// Super jump: how fast a jump goes up, m/s, and how much of your run speed it keeps going forward.
+pub const JUMP_UP: f32 = 14.0;
+pub const JUMP_CARRY: f32 = 1.4;
+// IS_PED_JUMPING: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const IS_PED_JUMPING: u64 = 0xFF5F_4068_3125_43A6;
 /// The car Freeze car holds still.
 static FROZEN_CAR: std::sync::Mutex<Option<[u64; 2]>> = std::sync::Mutex::new(None);
 /// The car Invisible car hid, to show it again later.
@@ -532,6 +540,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         CRUISE => cruise(c, first),
         HIDE_CAR if sticky => hide_car(c.veh),
         FREEZE_CAR if sticky => freeze_car(c.veh, true),
+        SUPER_JUMP => super_jump(c),
         FAST_CLOCK if slow => {
             let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
             CLOCK_MIN.store(m, Ordering::Relaxed);
@@ -877,6 +886,32 @@ fn freeze_car(now: Option<[u64; 2]>, on: bool) {
         ent(FREEZE_ENTITY_POSITION, v, &[1]);
     }
     *held = want;
+}
+
+/// The push a Super jump gives: up, plus the run speed along `fwd` (flattened to the ground).
+pub fn jump_velocity(fwd: [f32; 3], speed: f32) -> [f32; 3] {
+    let n = fwd[0].hypot(fwd[1]);
+    let k = if n < 1e-3 { 0.0 } else { speed.max(0.0) * JUMP_CARRY / n };
+    [fwd[0] * k, fwd[1] * k, JUMP_UP]
+}
+
+fn super_jump(c: &Ctx) {
+    static PUSHED: AtomicBool = AtomicBool::new(false);
+    if c.veh.is_some() || is_on(NOCLIP) || is_on(JETPACK) {
+        return;
+    }
+    let jumping = native(IS_PED_JUMPING, &c.ped).is_some_and(|r| r[0] & 0xff != 0);
+    if !jumping {
+        PUSHED.store(false, Ordering::Relaxed);
+        return;
+    }
+    if PUSHED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let Some(p) = native(GET_ENTITY_COORDS, &[c.ped[0], c.ped[1], 0]) else { return };
+    let fwd = sub(world(c.ped, [0.0, 1.0, 0.0]), vec_of(&p));
+    let speed = native(GET_ENTITY_SPEED, &c.ped).map_or(0.0, |r| f32::from_bits(r[0] as u32));
+    ent(SET_ENTITY_VELOCITY, c.ped, &crate::scriptthread::v3(jump_velocity(fwd, speed)));
 }
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
@@ -1319,6 +1354,15 @@ fn cam_off() {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn super_jump_goes_up_and_keeps_the_run() {
+        use super::{JUMP_CARRY, JUMP_UP, jump_velocity};
+        assert_eq!(jump_velocity([0.0, 1.0, 0.0], 0.0), [0.0, 0.0, JUMP_UP], "standing: straight up");
+        let v = jump_velocity([0.0, 2.0, 0.3], 5.0);
+        assert!((v[1] - 5.0 * JUMP_CARRY).abs() < 1e-4 && v[0] == 0.0 && v[2] == JUMP_UP);
+        assert_eq!(jump_velocity([0.0, 0.0, 1.0], 5.0)[..2], [0.0, 0.0]);
+    }
+
+    #[test]
     fn launch_goes_along_the_nose_and_up() {
         use super::{LAUNCH_SPEED, launch_velocity};
         assert_eq!(launch_velocity([0.0, 2.0, 0.5]), [0.0, LAUNCH_SPEED[0], LAUNCH_SPEED[1]]);
@@ -1363,7 +1407,7 @@ mod tests {
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
-        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car"]);
+        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS | 1 << FREEZE_CAR);
         assert!(!is_on(CRUISE) && is_on(COORDS) && !is_on(FREEZE_CAR), "a restart does not freeze the next car");
