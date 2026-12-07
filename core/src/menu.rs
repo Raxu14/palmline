@@ -2602,7 +2602,7 @@ mod tests {
     fn menu_pngs() {
         let dir = std::path::PathBuf::from(std::env::var("WS_SHOT_DIR").unwrap_or(".".into()));
         crate::lang::set_code(&std::env::var("WS_SHOT_LANG").unwrap_or_default());
-        for (name, section, row) in [("menu-quick", 0, Row::Action(94)), ("menu-player", 1, Row::Action(26)), ("menu-vehicles", 3, Row::Section(15)), ("menu-slider", 1, Row::Action(43)), ("menu-world-slider", 6, Row::Action(41)), ("menu-player-720", 1, Row::Action(26)), ("menu-menu-720", 12, Row::Action(42))] {
+        for (name, section, row) in [("menu-quick", 0, Row::Action(94)), ("menu-player", 1, Row::Action(26)), ("menu-vehicles", 3, Row::Section(15)), ("menu-slider", 1, Row::Action(43)), ("menu-world-slider", 6, Row::Action(41)), ("menu-player-720", 1, Row::Action(26)), ("menu-menu-720", 12, Row::Action(42)), ("menu-clothes", 24, Row::Action(60)), ("menu-people", 5, Row::Action(64)), ("menu-language", 12, Row::Action(98))] {
             go_to(&mut MENU.lock().unwrap(), Some(section), row);
             let (w, h, px) = render(if name.ends_with("-720") { 720 } else { 1080 }).unwrap();
             let rgb: Vec<u8> = px.iter().flat_map(|p| {

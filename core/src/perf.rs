@@ -65,9 +65,13 @@ fn ram_bytes() -> u64 {
     }
 }
 
-fn gb(bytes: u64) -> String {
+/// "RAM 9.6 GB", or "RAM 312 MB" under 1 GB; `comma` writes the decimal comma.
+fn ram_text(bytes: u64, comma: bool) -> String {
+    if bytes < 1 << 30 {
+        return format!("RAM {} MB", bytes >> 20);
+    }
     let t = format!("{:.1}", bytes as f64 / (1u64 << 30) as f64);
-    if matches!(crate::lang::code(), "pl" | "ru" | "tr") { t.replace('.', ",") } else { t }
+    format!("RAM {} GB", if comma { t.replace('.', ",") } else { t })
 }
 
 /// "14 FPS · RAM 9.6 GB", or only the RAM part when there is no launcher log.
@@ -80,7 +84,7 @@ pub fn status() -> String {
     {
         return s.clone();
     }
-    let ram = format!("RAM {} GB", gb(ram_bytes()));
+    let ram = ram_text(ram_bytes(), matches!(crate::lang::code(), "pl" | "ru" | "tr"));
     let s = match last_fps() {
         Some(f) => format!("{} FPS \u{00b7} {ram}", f.round() as u32),
         None => ram,
@@ -162,8 +166,17 @@ mod tests {
     }
 
     #[test]
+    fn small_ram_is_shown_in_mb() {
+        assert_eq!(ram_text(312 << 20, false), "RAM 312 MB");
+        assert_eq!(ram_text(5 << 20, false), "RAM 5 MB");
+        assert_eq!(ram_text(9_663_676_416, false), "RAM 9.0 GB");
+        assert_eq!(ram_text(9_663_676_416, true), "RAM 9,0 GB", "decimal comma");
+        assert_eq!(ram_text(1 << 30, false), "RAM 1.0 GB");
+    }
+
+    #[test]
     fn status_without_a_log_shows_ram_only() {
         let s = status();
-        assert!(s.contains("RAM") && s.ends_with("GB") && !s.contains("FPS"), "{s}");
+        assert!(s.starts_with("RAM ") && (s.ends_with("GB") || s.ends_with("MB")) && !s.contains("FPS"), "{s}");
     }
 }
