@@ -252,7 +252,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, AIM_ROW, TOGGLE + 53, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 15, SUB + 16, SUB + 17, SUB + 18, 2, 10, 3, 40, 4, 11]),
     ("Character", "Switch character, play as someone else, your clothes", &[76, 77, SUB + 19, SUB + 24]),
-    ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
+    ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, TOGGLE + 54, 48, 61, 54]),
     ("World", "ESP, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, 41, TOGGLE + 22, 31, TOGGLE + 46, TOGGLE + 15, TOGGLE + 14, SLOW_ROW, SUB + 20, SUB + 21, TOGGLE + 40, TOGGLE + 41]),
     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
     ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7]),

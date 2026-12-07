@@ -373,7 +373,7 @@ pub fn combat_tick(guards: &[[u64; 2]]) {
     let target = (if bisect(16) { aimed(GET_ENTITY_PLAYER_IS_FREE_AIMING_AT).or_else(|| aimed(GET_PLAYER_TARGET_ENTITY)) } else { None })
         .or_else(|| native(GET_MELEE_TARGET_FOR_PED, &me).map(|r| [r[0], r[1]]))
         .filter(|&t| t[0] != 0 && t != me && !guards.contains(&t) && yes(IS_ENTITY_A_PED, &t) && alive(t))
-        .filter(|&t| yes(IS_PED_SHOOTING, &me) || yes(HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY, &[t[0], t[1], me[0], me[1], 1, 1]));
+        .filter(|&t| crate::toggles::is_on(crate::toggles::GUARD_AIM) || yes(IS_PED_SHOOTING, &me) || yes(HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY, &[t[0], t[1], me[0], me[1], 1, 1]));
     let mut last = TARGET.lock().unwrap();
     if last.is_some_and(|t| !alive(t)) {
         *last = None;
