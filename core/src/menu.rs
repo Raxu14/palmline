@@ -56,6 +56,7 @@ enum Key {
     Char(char),
     Jump(i32),
     Tabs(i32),
+    Fav,
 }
 
 static KEYS: Mutex<std::collections::VecDeque<Key>> = Mutex::new(std::collections::VecDeque::new());
@@ -81,6 +82,7 @@ fn key_of(vk: u16, typing: bool) -> Option<Key> {
         }
     }
     match vk {
+        0x46 => Some(Key::Fav),
         0x09 => Some(Key::Tab),
         0x21 => Some(Key::Jump(-10)),
         0x22 => Some(Key::Jump(10)),
@@ -240,8 +242,10 @@ const TOGGLE: usize = 100;
 const SUB: usize = 900;
 const TOP: usize = 13;
 
-const SECTIONS: [(&str, &str, &[usize]); 25] = [
-    ("Quick", "One key turns a set of options on or off", &[94, 95, 96, 97]),
+const FAVORITES: usize = 25;
+
+const SECTIONS: [(&str, &str, &[usize]); 26] = [
+    ("Quick", "One key turns a set of options on or off", &[SUB + FAVORITES, 94, 95, 96, 97]),
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 13, 28, TOGGLE + 3, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 15, SUB + 16, SUB + 17, SUB + 18, 2, 10, 3, 40, 4, 11]),
@@ -266,6 +270,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Money", "Cash, bank, wallet & bank status, no wallet limit, empty the bank", &[85, 13, TOGGLE + 30, 35, 86]),
     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
+    ("Favorites", "F on any row adds it here or takes it off", &[]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -525,6 +530,7 @@ fn rebuild(m: &mut Menu) {
     }
     let Some(kind) = m.at else {
         m.rows = match m.section {
+            Some(FAVORITES) => crate::favs::FAVS.lock().unwrap().iter().map(|&i| item_row(i)).collect(),
             Some(k) => {
                 let h = *HERE.lock().unwrap();
                 SECTIONS[k].2.iter().filter(|&&i| applies(i, &h)).map(|&i| item_row(i)).collect()
@@ -1290,6 +1296,45 @@ fn prompt() -> Option<(&'static str, Option<usize>, usize)> {
     p.map(|(text, s, a, _)| (text, s, a))
 }
 
+/// The item number F remembers a row by: an action, or SUB + page.
+fn item_id(r: &Row) -> Option<usize> {
+    match r {
+        Row::Action(i) => Some(*i),
+        Row::Section(k) if *k != FAVORITES => Some(SUB + k),
+        _ => None,
+    }
+}
+
+/// F on a row: favourite it, or take it off again. Says what happened.
+fn mark_row(id: usize, k: Key) -> String {
+    let name = if id >= SUB { tr(SECTIONS[id - SUB].0).to_string() } else { tr(row_name(id)).to_string() };
+    match k {
+        Key::Fav => {
+            let on = crate::favs::flip(&mut crate::favs::FAVS.lock().unwrap(), id);
+            format!("{name}: {}", if on { tr("added to Favorites") } else { tr("taken off Favorites") })
+        }
+        _ => String::new(),
+    }
+}
+
+/// A row's English name from its item number.
+fn row_name(i: usize) -> &'static str {
+    match i {
+        TOGGLE..EXTRA => crate::toggles::NAMES.get(i - TOGGLE).copied().unwrap_or(""),
+        EXTRA.. => MORE.get(i - EXTRA).copied().unwrap_or(""),
+        _ => ROOT.get(i).copied().unwrap_or(""),
+    }
+}
+
+/// True when `id` is a row the menu still has (for saved favourites and keys).
+pub(crate) fn valid_item(id: usize) -> bool {
+    if id >= SUB {
+        return id - SUB < SECTIONS.len() && id - SUB != FAVORITES;
+    }
+    let n = row_name(id);
+    !n.is_empty() && !n.starts_with("(retired") && !n.starts_with("Retired")
+}
+
 fn row_key(r: &Row) -> usize {
     match r {
         Row::Action(i) | Row::Section(i) => *i,
@@ -1367,6 +1412,16 @@ pub fn tick(g: &Game) {
             if edge[2] { m.sel[level] = (m.sel[level] + 1) % n }
             if let Some(Key::Jump(d)) = press { m.sel[level] = jump(m.sel[level], n, d) }
             if press == Some(Key::Tab) { start_search(&mut m) }
+            if let Some(k @ Key::Fav) = press
+                && let Some(id) = m.rows.get(m.sel[level]).and_then(item_id)
+            {
+                m.status = mark_row(id, k);
+                if m.section == Some(FAVORITES) {
+                    rebuild(&mut m);
+                    let n = m.rows.len();
+                    m.sel[level] = m.sel[level].min(n.saturating_sub(1));
+                }
+            }
             if let Some(Key::Tabs(d)) = press {
                 switch_tab(&mut m, d);
                 return;
@@ -2748,8 +2803,24 @@ mod tests {
         let calm = PRESETS[2].1;
         assert!(PRESETS[..2].iter().flat_map(|p| p.1).all(|&(t, _)| calm.contains(&(t, false))), "Calm turns off what the others turn on");
         assert_eq!(SECTIONS[0].0, "Quick");
-        assert!(SECTIONS[0].2.iter().all(|&i| ROOT.get(i).is_some_and(|r| !r.starts_with("(retired"))));
-        assert_eq!(SECTIONS[0].2.len(), PRESETS.len() + 1);
+        assert_eq!(SECTIONS[0].2[0], SUB + FAVORITES, "Favorites opens the Quick tab");
+        assert!(SECTIONS[0].2[1..].iter().all(|&i| ROOT.get(i).is_some_and(|r| !r.starts_with("(retired"))));
+        assert_eq!(SECTIONS[0].2.len(), PRESETS.len() + 2);
+    }
+
+    #[test]
+    fn f_and_ctrl_digits_mark_rows() {
+        assert_eq!(key_of(0x46, false), Some(Key::Fav));
+        assert_eq!(key_of(0x46, true), Some(Key::Char('f')), "typing a search keeps F a letter");
+        assert_eq!(item_id(&Row::Action(STOP_CAR)), Some(STOP_CAR));
+        assert_eq!(item_id(&Row::Section(3)), Some(SUB + 3));
+        assert_eq!(item_id(&Row::Section(FAVORITES)), None, "Favorites is not its own favourite");
+        assert!(valid_item(STOP_CAR) && valid_item(TOGGLE + crate::toggles::CRUISE) && valid_item(SUB + 2));
+        assert!(!valid_item(83) && !valid_item(TOGGLE + crate::toggles::POWER) && !valid_item(SUB + FAVORITES) && !valid_item(EXTRA + MORE.len()));
+        let before = crate::favs::FAVS.lock().unwrap().clone();
+        assert_eq!(mark_row(STOP_CAR, Key::Fav), "Stop the car: added to Favorites");
+        assert_eq!(mark_row(STOP_CAR, Key::Fav), "Stop the car: taken off Favorites");
+        *crate::favs::FAVS.lock().unwrap() = before;
     }
 
     #[test]

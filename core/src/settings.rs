@@ -33,6 +33,7 @@ fn current() -> String {
     ) + &reputation()
         + &crate::positions::to_settings()
         + &crate::people::saved_to_settings()
+        + &crate::favs::to_settings()
 }
 
 fn reputation() -> String {
@@ -96,6 +97,7 @@ pub fn load(g: &Game) {
     crate::toggles::FLY_SPEED.store(get("fly_speed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1) % crate::toggles::FLY.len() as u32, Ordering::Relaxed);
     crate::positions::from_settings(&|k| get(k).map(str::to_string));
     crate::people::saved_from_settings(&|k| get(k).map(str::to_string));
+    crate::favs::from_settings(&|k| get(k).map(str::to_string), &crate::menu::valid_item);
     let fkey = |k: &str| get(k).and_then(|v| u16::from_str_radix(v, 16).ok()).filter(|v| (0x70..=0x7b).contains(v));
     if let (Some(o), Some(a)) = (fkey("key_open"), fkey("key_act"))
         && o != a

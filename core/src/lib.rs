@@ -20,6 +20,7 @@ mod build;
 mod car;
 mod character;
 mod esp;
+mod favs;
 mod game;
 mod garage;
 mod gamethread;
