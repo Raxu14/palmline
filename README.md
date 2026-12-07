@@ -98,6 +98,15 @@ game's files. `cargo test --release --locked` must pass. Changes are listed in
 <details>
 <summary><b>Pokaż opis po polsku</b></summary>
 
+<p align="center">
+  <img src="images/pl/hero.png" alt="Menu Palmline po polsku: zakładki Szybkie, Gracz i Pojazdy" width="100%">
+  <br><sub>Szybkie · Gracz · Pojazdy</sub>
+</p>
+<p align="center">
+  <img src="images/pl/pages.png" alt="Menu Palmline po polsku: Postać / Ubrania, Ludzie i Świat" width="100%">
+  <br><sub>Postać → Ubrania · Ludzie · Świat</sub>
+</p>
+
 **Palmline** to menu modów do gry uruchamianej przez launcher **larp**. Siedzi w folderze
 `mods\` launchera, a w grze otwiera się klawiszem **F8**.
 
@@ -123,6 +132,15 @@ nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
 
 <details>
 <summary><b>Показать описание на русском</b></summary>
+
+<p align="center">
+  <img src="images/ru/hero.png" alt="Меню Palmline на русском: вкладки Быстрые, Игрок и Транспорт" width="100%">
+  <br><sub>Быстрые · Игрок · Транспорт</sub>
+</p>
+<p align="center">
+  <img src="images/ru/pages.png" alt="Меню Palmline на русском: Персонаж / Одежда, Люди и Мир" width="100%">
+  <br><sub>Персонаж → Одежда · Люди · Мир</sub>
+</p>
 
 **Palmline** — внутриигровое мод-меню для игры, запущенной через лаунчер **larp**. Лежит в папке
 `mods\` лаунчера; в игре меню открывается клавишей **F8**.
