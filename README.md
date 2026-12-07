@@ -19,14 +19,9 @@ launcher's `mods\` folder; in the game it opens with **F8**.
 - The footer shows the game's frame rate (read from the launcher's log) and RAM use.
 - Menu languages: English, Polski, Русский, Türkçe, 中文 (Menu tab → Language, Left / Right).
 
-### Install (larp)
+### Tested on
 
-1. Build: `cargo build --release --locked`. This gives `palmline.dll` and `palmline_core.dll`.
-2. Copy `palmline.dll` to `Larp\mods\`. If `mods\` has another menu on F8, move it somewhere
-   else, or F8 opens two menus.
-3. Start the game and press F8.
-
-Settings, saved positions and the log: `%LOCALAPPDATA%\palmline\`.
+Tested on the larp launcher (v1.1.6): <https://github.com/gamingwithhomie/larp>
 
 ### Contributing
 
@@ -47,14 +42,9 @@ Menu modów do gry uruchamianej przez **larp** (i inne forki VIctory). Jeden pli
 - Na dole: liczba klatek gry (z logu launchera) i zużycie RAM.
 - Języki menu: English, Polski, Русский, Türkçe, 中文 (zakładka Menu → Language, lewo / prawo).
 
-### Instalacja (larp)
+### Testowane na
 
-1. Zbuduj: `cargo build --release --locked`. W wyniku dostajesz `palmline.dll` i `palmline_core.dll`.
-2. Skopiuj `palmline.dll` do `Larp\mods\`. Jeśli w `mods\` jest inne menu na F8, przenieś je gdzie
-   indziej, bo inaczej F8 otworzy dwa menu.
-3. Uruchom grę i naciśnij F8.
-
-Ustawienia, zapisane pozycje i log: `%LOCALAPPDATA%\palmline\`.
+Testowane na launcherze larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
 
 ### Dla kontrybutorów
 
