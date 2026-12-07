@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 48] = [
+pub const NAMES: [&str; 49] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -56,6 +56,7 @@ pub const NAMES: [&str; 48] = [
     "Rainbow paint",
     "Fast clock",
     "Show coordinates",
+    "Invisible car",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -105,13 +106,18 @@ pub const CRUISE: usize = 44;
 pub const RAINBOW: usize = 45;
 pub const FAST_CLOCK: usize = 46;
 pub const COORDS: usize = 47;
+pub const HIDE_CAR: usize = 48;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 4] = [
+pub const MORE_HELP: [&str; 5] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
     "Where you stand (x, y, z) and which way you face, while the menu is closed",
+    "The car you are in cannot be seen; it shows again when you turn this off",
 ];
+/// The car Invisible car hid, to show it again later.
+static HIDDEN_CAR: std::sync::Mutex<Option<[u64; 2]>> = std::sync::Mutex::new(None);
+
 const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
 const GET_ENTITY_HEADING: u64 = 0x91D0_AAF8_3DCF_226A;
 /// Game minutes a real second adds with Fast clock on: 24 h in 4 min.
@@ -508,6 +514,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         NO_BARS if !dev_off(DEV_BARS) => no_bars(),
         VIGNETTE_BIT => vignette(!dev_off(DEV_VIGNETTE)),
         CRUISE => cruise(c, first),
+        HIDE_CAR if sticky => hide_car(c.veh),
         FAST_CLOCK if slow => {
             let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
             CLOCK_MIN.store(m, Ordering::Relaxed);
@@ -734,6 +741,7 @@ fn restore(i: usize, c: &Ctx) {
         SPEEDO => SPEED.store(f32::NAN.to_bits(), Ordering::Relaxed),
         SEE_THROUGH => ent(RESET_ENTITY_ALPHA, c.ped, &[]),
         CRUISE => CRUISE_AT.store(0, Ordering::Relaxed),
+        HIDE_CAR => hide_car(None),
         COORDS => *HERE.lock().unwrap() = [f32::NAN; 4],
         FREECAM => cam_off(),
         JETPACK => jet_off(c.ped),
@@ -816,6 +824,20 @@ const TINTS: [[f32; 3]; 4] = [[0.69, 0.518, 0.192], [0.35, 0.25, 0.15], [0.45, 0
 pub fn coords_text() -> Option<String> {
     let [x, y, z, h] = *HERE.lock().unwrap();
     (is_on(COORDS) && x.is_finite()).then(|| format!("X {x:.1}    Y {y:.1}    Z {z:.1}    {:.0}°", if h.is_finite() { h.rem_euclid(360.0) } else { 0.0 }))
+}
+
+/// Hides `now` (the car you are in), and shows again a car hidden before that you are no longer in.
+fn hide_car(now: Option<[u64; 2]>) {
+    let mut hidden = HIDDEN_CAR.lock().unwrap();
+    if let Some(old) = *hidden
+        && Some(old) != now
+    {
+        ent(RESET_ENTITY_ALPHA, old, &[]);
+    }
+    if let Some(v) = now {
+        ent(SET_ENTITY_ALPHA, v, &[0, 0]);
+    }
+    *hidden = now;
 }
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
@@ -1292,7 +1314,8 @@ mod tests {
     #[test]
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
-        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
+        assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
+        assert_eq!(NAMES[HIDE_CAR], "Invisible car");
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS);
         assert!(!is_on(CRUISE) && is_on(COORDS));
