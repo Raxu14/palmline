@@ -38,22 +38,22 @@ mods/
     └── palmline_core.dll
 ```
 
-## ✨ Features
+##  Features
 
 <table>
   <tr>
-    <td width="33%" valign="top"><b>🗂️ Tabs</b><br>Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money, Story, Camera, Menu. <b>Q / E</b> to switch.</td>
-    <td width="33%" valign="top"><b>⚡ One-key presets</b><br>Drive, Chaos, Calm. Hold <b>F6</b> and press <b>1 / 2 / 3</b>, no need to open the menu.</td>
-    <td width="33%" valign="top"><b>🔎 Search</b><br>Press <b>Tab</b> on any page and type a few letters to jump to any option.</td>
+    <td width="33%" valign="top"><b> Tabs</b><br>Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money, Story, Camera, Menu. <b>Q / E</b> to switch.</td>
+    <td width="33%" valign="top"><b> One-key presets</b><br>Drive, Chaos, Calm. Hold <b>F6</b> and press <b>1 / 2 / 3</b>, no need to open the menu.</td>
+    <td width="33%" valign="top"><b>  Search</b><br>Press <b>Tab</b> on any page and type a few letters to jump to any option.</td>
   </tr>
   <tr>
-    <td valign="top"><b>📊 Live footer</b><br>The game's frame rate, read from the launcher's log, and RAM use.</td>
-    <td valign="top"><b>🎮 Keyboard and controller</b><br>Full keyboard control, and a controller layout with bumpers for tabs.</td>
-    <td valign="top"><b>🌍 Five languages</b><br>English, Polski, Русский, Türkçe, 中文. Switch in Menu → Language.</td>
+    <td valign="top"><b> Live footer</b><br>The game's frame rate, read from the launcher's log, and RAM use.</td>
+    <td valign="top"><b> Keyboard and controller</b><br>Full keyboard control, and a controller layout with bumpers for tabs.</td>
+    <td valign="top"><b> Five languages</b><br>English, Polski, Русский, Türkçe, 中文. Switch in Menu → Language.</td>
   </tr>
 </table>
 
-## 🎹 Controls
+##  Controls
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ mods/
 
 F8 and F6 can be changed in Menu → Keys.
 
-## 📸 Screenshots
+##  Screenshots
 
 <table>
   <tr>
@@ -82,11 +82,11 @@ F8 and F6 can be changed in Menu → Keys.
   <img src="images/languages.png" alt="The Menu tab in English, Polish and Russian" width="100%">
 </p>
 
-## ✅ Tested on
+##  Tested on
 
 The larp launcher, v1.1.6: <https://github.com/gamingwithhomie/larp>
 
-## 🤝 Contributing
+##  Contributing
 
 Rules are in [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md): every menu string in
 every language (`translations/`), never write the game's name, never commit anything from the
