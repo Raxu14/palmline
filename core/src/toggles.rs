@@ -222,7 +222,22 @@ const SET_EXPLOSIVE_AMMO: u64 = 0xFC2F_B742_A0E6_A6F3;
 const NITROUS_KIT: u64 = 0x587B_20F4;
 const FALL_DAMAGE_TYPE: u64 = 10;
 const FALL_SCALE_DEFAULT: f32 = 15.0;
-const SLOWMO_SCALE: f32 = 0.4;
+/// Slow motion speeds: label and game speed. 40% is where it always was.
+pub const SLOW_SPEEDS: [(&str, f32); 5] = [("75%", 0.75), ("50%", 0.5), ("40%", 0.4), ("25%", 0.25), ("10%", 0.1)];
+pub static SLOW_SPEED: AtomicU32 = AtomicU32::new(2);
+fn slow_scale() -> f32 {
+    SLOW_SPEEDS[SLOW_SPEED.load(Ordering::Relaxed) as usize % SLOW_SPEEDS.len()].1
+}
+/// Steps the Slow motion speed one slower (or faster) and names it.
+pub fn step_slow(slower: bool) -> String {
+    let n = SLOW_SPEEDS.len() as u32;
+    let k = (SLOW_SPEED.load(Ordering::Relaxed) + if slower { 1 } else { n - 1 }) % n;
+    SLOW_SPEED.store(k, Ordering::Relaxed);
+    slow_label()
+}
+pub fn slow_label() -> String {
+    format!("{}: {}", tr("Slow motion speed"), SLOW_SPEEDS[SLOW_SPEED.load(Ordering::Relaxed) as usize % SLOW_SPEEDS.len()].0)
+}
 const REGEN_MULT: f32 = 8.0;
 
 pub const FLIP: u32 = 1;
@@ -459,7 +474,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
             ent(SET_VEHICLE_TYRES_CAN_BURST, v, &[0]);
         }),
         SLOWMO => {
-            native(SET_TIME_SCALE, &[f(SLOWMO_SCALE)]);
+            native(SET_TIME_SCALE, &[f(slow_scale())]);
         }
         FREEZE if first => {
             native(PAUSE_CLOCK, &[1, 0]);
@@ -1242,6 +1257,15 @@ fn cam_off() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn slow_motion_speed_steps_and_starts_where_it_was() {
+        use super::*;
+        assert_eq!(slow_scale(), 0.4, "the old Slow motion speed is the default");
+        assert_eq!(step_slow(true), "Slow motion speed: 25%");
+        assert_eq!(slow_scale(), 0.25);
+        assert_eq!(step_slow(false), "Slow motion speed: 40%");
+    }
+
     #[test]
     fn cruise_holds_raises_and_lets_go() {
         use super::cruise_step;
