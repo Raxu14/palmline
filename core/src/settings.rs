@@ -11,7 +11,7 @@ static LAST: Mutex<String> = Mutex::new(String::new());
 fn current() -> String {
     let b = |f: &AtomicBool| u8::from(f.load(Ordering::Relaxed));
     format!(
-        "toggles={:x}\npeople={}\ntraffic={}\ngod={}\nammo={}\nstamina={}\nnever_wanted={}\nmenu_corner={}\nfly_speed={}\nguards={}\nkey_open={:x}\nkey_act={:x}\nvignette={}\nlang={}\nlang_chosen=1\nkey_fp={:x}\npad_first_person={:x}\nmenu_theme={}\n",
+        "toggles={:x}\npeople={}\ntraffic={}\ngod={}\nammo={}\nstamina={}\nnever_wanted={}\nmenu_corner={}\nfly_speed={}\nguards={}\nkey_open={:x}\nkey_act={:x}\nvignette={}\nlang={}\nlang_chosen=1\nkey_fp={:x}\npad_first_person={:x}\nmenu_theme={}\nmenu_size={}\n",
         crate::toggles::bits(),
         crate::toggles::LEVEL[0].load(Ordering::Relaxed),
         crate::toggles::LEVEL[1].load(Ordering::Relaxed),
@@ -29,6 +29,7 @@ fn current() -> String {
         crate::hotkey::KEY_FP.load(Ordering::Relaxed),
         crate::hotkey::PAD_FP.load(Ordering::Relaxed),
         crate::menu::THEME.load(Ordering::Relaxed),
+        crate::menu::SIZE.load(Ordering::Relaxed),
     ) + &reputation()
         + &crate::positions::to_settings()
         + &crate::people::saved_to_settings()
@@ -112,6 +113,7 @@ pub fn load(g: &Game) {
         crate::hotkey::PAD_FP.store(p, Ordering::Relaxed);
     }
     crate::menu::THEME.store(get("menu_theme").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0) % crate::menu::THEMES.len(), Ordering::Relaxed);
+    crate::menu::SIZE.store(get("menu_size").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1) % crate::menu::SIZES.len(), Ordering::Relaxed);
     crate::menu::CORNER.store(get("menu_corner").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0) % 4, Ordering::Relaxed);
     if let Ok(ped) = crate::game::player_ped(g) {
         for (k, f, set) in [("god", &crate::player::GOD, crate::player::set_god as fn(&Game, u64, bool)), ("ammo", &crate::player::AMMO, crate::player::set_ammo), ("stamina", &crate::player::STAMINA, crate::player::set_stamina)] {
@@ -181,6 +183,6 @@ mod tests {
     #[test]
     fn saved_settings_have_no_body_keys() {
         let s = super::current();
-        assert!(s.contains("menu_corner=") && s.contains("menu_theme=0\n") && !s.contains("body_physics"), "{s}");
+        assert!(s.contains("menu_corner=") && s.contains("menu_theme=0\nmenu_size=1\n") && !s.contains("body_physics"), "{s}");
     }
 }

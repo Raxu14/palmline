@@ -253,7 +253,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 47]),
-    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, MENU_COLOUR, 98, SUB + 23, 80, 91]),
+    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, MENU_COLOUR, MENU_SIZE, 98, SUB + 23, 80, 91]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
@@ -328,19 +328,20 @@ const ROOT: [&str; 100] = [
 const EXTRA: usize = 300;
 const STOP_CAR: usize = EXTRA;
 const MENU_COLOUR: usize = EXTRA + 1;
-const MORE: [&str; 2] = ["Stop the car", "Menu colour"];
-const MORE_HELP: [&str; 2] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)"];
+const MENU_SIZE: usize = EXTRA + 2;
+const MORE: [&str; 3] = ["Stop the car", "Menu colour", "Menu size"];
+const MORE_HELP: [&str; 3] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)"];
 
-/// Steps the menu colour by one and says what it is now.
+/// Steps a menu look setting (colour or size) by one and says what it is now.
 fn step_look(i: usize, fwd: bool) -> String {
-    let (f, n) = (&THEME, THEMES.len());
+    let (f, n) = if i == MENU_COLOUR { (&THEME, THEMES.len()) } else { (&SIZE, SIZES.len()) };
     let k = (f.load(Ordering::Relaxed) + if fwd { 1 } else { n - 1 }) % n;
     f.store(k, Ordering::Relaxed);
     look_label(i)
 }
 
 fn look_label(i: usize) -> String {
-    let v = THEMES[THEME.load(Ordering::Relaxed) % THEMES.len()].0;
+    let v = if i == MENU_COLOUR { THEMES[THEME.load(Ordering::Relaxed) % THEMES.len()].0 } else { SIZES[SIZE.load(Ordering::Relaxed) % SIZES.len()].0 };
     format!("{}: {}", tr(MORE[i - EXTRA]), tr(v))
 }
 
@@ -596,7 +597,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             }
             t @ (105 | 106) => crate::toggles::level_label(t - 105),
             143 => crate::toggles::vignette_label(),
-            k @ MENU_COLOUR => look_label(k),
+            k @ (MENU_COLOUR | MENU_SIZE) => look_label(k),
             k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -745,7 +746,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         94..=96 => apply_preset(g, i - 94),
         97 => format!("{} + 1 / 2 / 3", key_name(KEY_ACT.load(Ordering::Relaxed))),
         t if t == TOGGLE + crate::toggles::CRUISE && !crate::toggles::is_on(crate::toggles::CRUISE) && !crate::toggles::in_vehicle() => "get in a car and drive first".into(),
-        k @ MENU_COLOUR => step_look(k, true),
+        k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, true),
         STOP_CAR if !crate::toggles::in_vehicle() => "get in a car first".into(),
         STOP_CAR => {
             crate::toggles::once(crate::toggles::STOP);
@@ -1068,6 +1069,7 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         66 => at(people::GUARD_COUNT.load(Ordering::Relaxed), people::GUARD_SIZES.len()),
         42 => at(CORNER.load(Ordering::Relaxed), CORNERS.len()),
         MENU_COLOUR => at(THEME.load(Ordering::Relaxed), THEMES.len()),
+        MENU_SIZE => at(SIZE.load(Ordering::Relaxed), SIZES.len()),
         98 => Some((Some(crate::lang::slider().0), crate::lang::slider().1)),
         99 => at(crate::hotkey::pad_choice(), crate::hotkey::PAD_CHOICES.len()),
         52 => at(HERE.lock().unwrap().crime, 7),
@@ -1094,7 +1096,7 @@ fn slide_back(g: &Game, i: usize) -> String {
             CORNER.store(c, Ordering::Relaxed);
             format!("{}: {}", tr("Menu"), tr(CORNERS[c]))
         }
-        k @ MENU_COLOUR => step_look(k, false),
+        k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, false),
         98 => crate::lang::step(false),
         99 => format!("{}: {}", tr(ROOT[99]), crate::hotkey::step_pad(false)),
         52 => crate::wanted::prev_crime_tier(),
@@ -1780,6 +1782,9 @@ pub(crate) const THEMES: [(&str, [u32; 4]); 5] = [
     ("Grey", [0x3b3b46, 0xededf1, 0xc9cad3, 0x1d9e75]),
 ];
 pub(crate) static THEME: AtomicUsize = AtomicUsize::new(0);
+/// Menu sizes: name and scale. Normal (1.0) is the default.
+pub(crate) const SIZES: [(&str, f32); 4] = [("Small", 0.85), ("Normal", 1.0), ("Large", 1.15), ("Larger", 1.3)];
+pub(crate) static SIZE: AtomicUsize = AtomicUsize::new(1);
 fn theme() -> [u32; 4] {
     THEMES[THEME.load(Ordering::Relaxed) % THEMES.len()].1
 }
@@ -1788,6 +1793,9 @@ fn header() -> u32 {
 }
 fn accent() -> u32 {
     theme()[3]
+}
+fn size_scale() -> f32 {
+    SIZES[SIZE.load(Ordering::Relaxed) % SIZES.len()].1
 }
 
 const PANEL: u32 = 0xfbeaf0;
@@ -1904,7 +1912,7 @@ fn render_view(v: View, client_h: i32) -> Option<Frame> {
             }
             t.as_ref().filter(|(s, at)| !s.is_empty() && (s == "working..." || at.elapsed().as_secs() < 4)).map(|(s, _)| s.clone())
         };
-        let shown = ((&title, &lines, sel, total, first, win, &status, hint, foot_keys, &toast, cur_tab), (KEY_OPEN.load(Ordering::Relaxed), crate::padmenu::active(), crate::lang::code(), crate::perf::status(), THEME.load(Ordering::Relaxed)));
+        let shown = ((&title, &lines, sel, total, first, win, &status, hint, foot_keys, &toast, cur_tab), (KEY_OPEN.load(Ordering::Relaxed), crate::padmenu::active(), crate::lang::code(), crate::perf::status(), THEME.load(Ordering::Relaxed), SIZE.load(Ordering::Relaxed)));
         static CACHE: Mutex<FrameCache> = Mutex::new(FrameCache { key: 0, frame: None });
         CACHE.lock().unwrap().get(view_key(&shown, client_h), || paint(client_h, title, lines, sel, total, first, win, hint, foot_keys, toast, cur_tab))
     }
@@ -1913,7 +1921,7 @@ fn render_view(v: View, client_h: i32) -> Option<Frame> {
 #[allow(clippy::too_many_arguments)]
 fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, sel: usize, total: usize, first: usize, win: usize, hint: &str, foot_keys: i32, toast: Option<String>, cur_tab: usize) -> Option<Frame> {
     unsafe {
-        let k = (client_h as f32 / 1080.0).clamp(0.7, 2.5);
+        let k = (client_h as f32 / 1080.0).clamp(0.7, 2.5) * size_scale();
         let s = |v: i32| (v as f32 * k).round() as i32;
         let pw = s(440);
         let (band, head, bar, rh, foot, gap, toast_h) = (s(HEAD), s(HEAD) + s(TABS), s(BAR), s(ROW_H), s(56), s(10), s(46));
@@ -2747,15 +2755,16 @@ mod tests {
     #[test]
     fn menu_look_steps_round_and_paints() {
         assert_eq!(THEMES[0].1, [HEADER, PANEL, FOOT, TEAL], "Pink is the original look");
+        assert_eq!(SIZES[SIZE.load(Ordering::Relaxed)].1, 1.0, "Normal size by default");
         assert_eq!(step_look(MENU_COLOUR, false), "Menu colour: Grey");
         assert_eq!(step_look(MENU_COLOUR, true), "Menu colour: Pink");
-        assert!(slider(MENU_COLOUR) == Some((Some(0), THEMES.len())));
-        assert_eq!(slide_back_look(), "Menu colour: Grey");
-        step_look(MENU_COLOUR, true);
+        assert_eq!(step_look(MENU_SIZE, true), "Menu size: Large");
+        assert!(slider(MENU_SIZE) == Some((Some(2), SIZES.len())));
+        assert_eq!(slide_back_look(), "Menu size: Normal");
     }
 
     fn slide_back_look() -> String {
-        step_look(MENU_COLOUR, false)
+        step_look(MENU_SIZE, false)
     }
 
     #[test]
@@ -2817,7 +2826,7 @@ mod tests {
         v.extend(toggles::NAMES);
         v.extend(MORE);
         v.extend(VEHICLE_CLASSES.iter().map(|c| c.1).chain(["Other", "D-pad down"]));
-        v.extend(THEMES.iter().map(|t| t.0));
+        v.extend(THEMES.iter().map(|t| t.0).chain(SIZES.iter().map(|s| s.0)));
         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&people::NEAR_ACTIONS));
         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));
         v.extend(toggles::WEATHERS.iter().map(|w| w.0).chain(toggles::VIGNETTES.iter().map(|w| w.0)).chain(toggles::FLY.iter().map(|w| w.0)).chain(esp::MODES.iter().map(|m| m.0)));
