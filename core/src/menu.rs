@@ -263,7 +263,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
-    ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, STOP_CAR, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
+    ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, STOP_CAR, TOGGLE + 49, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, TOGGLE + 45, TOGGLE + 48, 15, 18, 16, 17, 12]),
     ("Controls", "Engine, lights, doors, hazard lights, speedometer", &[67, 68, 69, 70, TOGGLE + 44, TOGGLE + 31]),
     ("Playable characters", "Play as Vicki, Mandy, or back to yourself", &[81, 82, 78]),

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 49] = [
+pub const NAMES: [&str; 50] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -57,6 +57,7 @@ pub const NAMES: [&str; 49] = [
     "Fast clock",
     "Show coordinates",
     "Invisible car",
+    "Freeze car",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -107,14 +108,18 @@ pub const RAINBOW: usize = 45;
 pub const FAST_CLOCK: usize = 46;
 pub const COORDS: usize = 47;
 pub const HIDE_CAR: usize = 48;
+pub const FREEZE_CAR: usize = 49;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 5] = [
+pub const MORE_HELP: [&str; 6] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
     "Where you stand (x, y, z) and which way you face, while the menu is closed",
     "The car you are in cannot be seen; it shows again when you turn this off",
+    "The car you are in stays where it is, even in the air, until you turn this off",
 ];
+/// The car Freeze car holds still.
+static FROZEN_CAR: std::sync::Mutex<Option<[u64; 2]>> = std::sync::Mutex::new(None);
 /// The car Invisible car hid, to show it again later.
 static HIDDEN_CAR: std::sync::Mutex<Option<[u64; 2]>> = std::sync::Mutex::new(None);
 
@@ -515,6 +520,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         VIGNETTE_BIT => vignette(!dev_off(DEV_VIGNETTE)),
         CRUISE => cruise(c, first),
         HIDE_CAR if sticky => hide_car(c.veh),
+        FREEZE_CAR if sticky => freeze_car(c.veh, true),
         FAST_CLOCK if slow => {
             let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
             CLOCK_MIN.store(m, Ordering::Relaxed);
@@ -742,6 +748,7 @@ fn restore(i: usize, c: &Ctx) {
         SEE_THROUGH => ent(RESET_ENTITY_ALPHA, c.ped, &[]),
         CRUISE => CRUISE_AT.store(0, Ordering::Relaxed),
         HIDE_CAR => hide_car(None),
+        FREEZE_CAR => freeze_car(None, false),
         COORDS => *HERE.lock().unwrap() = [f32::NAN; 4],
         FREECAM => cam_off(),
         JETPACK => jet_off(c.ped),
@@ -838,6 +845,21 @@ fn hide_car(now: Option<[u64; 2]>) {
         ent(SET_ENTITY_ALPHA, v, &[0, 0]);
     }
     *hidden = now;
+}
+
+/// Holds the car you are in still; a car held before stays held until you sit in another one or `on` is false.
+fn freeze_car(now: Option<[u64; 2]>, on: bool) {
+    let mut held = FROZEN_CAR.lock().unwrap();
+    let want = if on { now.or(*held) } else { None };
+    if let Some(old) = *held
+        && Some(old) != want
+    {
+        ent(FREEZE_ENTITY_POSITION, old, &[0]);
+    }
+    if let Some(v) = want {
+        ent(FREEZE_ENTITY_POSITION, v, &[1]);
+    }
+    *held = want;
 }
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
@@ -1315,7 +1337,7 @@ mod tests {
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
-        assert_eq!(NAMES[HIDE_CAR], "Invisible car");
+        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS);
         assert!(!is_on(CRUISE) && is_on(COORDS));
