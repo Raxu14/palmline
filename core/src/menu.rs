@@ -249,7 +249,7 @@ const FAVORITES: usize = 25;
 const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Quick", "One key turns a set of options on or off", &[SUB + FAVORITES, 94, 95, 96, 97]),
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 13, 28, TOGGLE + 3, TOGGLE + 32, TOGGLE + 50, TOGGLE + 51, TOGGLE + 38, TOGGLE + 1, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
-    ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, TOGGLE + 24]),
+    ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, AIM_ROW, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 15, SUB + 16, SUB + 17, SUB + 18, 2, 10, 3, 40, 4, 11]),
     ("Character", "Switch character, play as someone else, your clothes", &[76, 77, SUB + 19, SUB + 24]),
     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, 48, 61, 54]),
@@ -341,9 +341,10 @@ const PROFILE_0: usize = EXTRA + 3;
 const PROFILE_2: usize = PROFILE_0 + crate::profiles::COUNT - 1;
 const SLOW_ROW: usize = EXTRA + 6;
 const LAUNCH_CAR: usize = EXTRA + 7;
-const MORE: [&str; 8] = ["Stop the car", "Menu colour", "Menu size", "Profile", "Profile", "Profile", "Slow motion speed", "Launch the car"];
+const AIM_ROW: usize = EXTRA + 8;
+const MORE: [&str; 9] = ["Stop the car", "Menu colour", "Menu size", "Profile", "Profile", "Profile", "Slow motion speed", "Launch the car", "Aim action"];
 const PROFILE_HELP: &str = "Enter: switch everything to this profile (empty: save what is on now); Right: save over it";
-const MORE_HELP: [&str; 8] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)", PROFILE_HELP, PROFILE_HELP, PROFILE_HELP, "How slow Slow motion goes: Left / Right (saved)", "The car you are in flies up and forward"];
+const MORE_HELP: [&str; 9] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)", PROFILE_HELP, PROFILE_HELP, PROFILE_HELP, "How slow Slow motion goes: Left / Right (saved)", "The car you are in flies up and forward", "Left / Right: what a shot does to whoever or whatever you aim at (story characters are spared)"];
 
 /// Steps a menu look setting (colour or size) by one and says what it is now.
 fn step_look(i: usize, fwd: bool) -> String {
@@ -614,6 +615,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             k @ (MENU_COLOUR | MENU_SIZE) => look_label(k),
             k @ PROFILE_0..=PROFILE_2 => crate::profiles::label(k - PROFILE_0),
             SLOW_ROW => crate::toggles::slow_label(),
+            AIM_ROW => crate::aim::label(),
             k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -764,6 +766,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         t if t == TOGGLE + crate::toggles::CRUISE && !crate::toggles::is_on(crate::toggles::CRUISE) && !crate::toggles::in_vehicle() => "get in a car and drive first".into(),
         k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, true),
         SLOW_ROW => crate::toggles::step_slow(true),
+        AIM_ROW => crate::aim::step(true),
         k @ PROFILE_0..=PROFILE_2 => crate::profiles::activate(g, k - PROFILE_0, false),
         LAUNCH_CAR if !crate::toggles::in_vehicle() => "get in a car first".into(),
         LAUNCH_CAR => {
@@ -1094,6 +1097,7 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         MENU_COLOUR => at(THEME.load(Ordering::Relaxed), THEMES.len()),
         MENU_SIZE => at(SIZE.load(Ordering::Relaxed), SIZES.len()),
         SLOW_ROW => at(toggles::SLOW_SPEED.load(Ordering::Relaxed) as usize, toggles::SLOW_SPEEDS.len()),
+        AIM_ROW => at(crate::aim::ACTION.load(Ordering::Relaxed), crate::aim::ACTIONS.len()),
         98 => Some((Some(crate::lang::slider().0), crate::lang::slider().1)),
         99 => at(crate::hotkey::pad_choice(), crate::hotkey::PAD_CHOICES.len()),
         52 => at(HERE.lock().unwrap().crime, 7),
@@ -1122,6 +1126,7 @@ fn slide_back(g: &Game, i: usize) -> String {
         }
         k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, false),
         SLOW_ROW => crate::toggles::step_slow(false),
+        AIM_ROW => crate::aim::step(false),
         98 => crate::lang::step(false),
         99 => format!("{}: {}", tr(ROOT[99]), crate::hotkey::step_pad(false)),
         52 => crate::wanted::prev_crime_tier(),
@@ -2940,6 +2945,7 @@ mod tests {
         v.extend(toggles::NAMES);
         v.extend(MORE);
         v.extend(VEHICLE_CLASSES.iter().map(|c| c.1).chain(["Other", "D-pad down"]));
+        v.extend(crate::aim::ACTIONS);
         v.extend(THEMES.iter().map(|t| t.0).chain(SIZES.iter().map(|s| s.0)));
         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&people::NEAR_ACTIONS));
         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));

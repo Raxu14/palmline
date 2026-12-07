@@ -15,6 +15,7 @@ pub(crate) fn guard<R: Default>(what: &'static str, f: impl FnOnce() -> R) -> R 
     })
 }
 
+mod aim;
 mod brand;
 mod build;
 mod car;
@@ -154,6 +155,7 @@ fn run() {
             wallet::tick(&g);
             toggles::run_tick(&g);
             toggles::rainbow_tick(&g);
+            aim::worker_tick();
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
