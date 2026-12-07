@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 51] = [
+pub const NAMES: [&str; 52] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -59,6 +59,7 @@ pub const NAMES: [&str; 51] = [
     "Invisible car",
     "Freeze car",
     "Super jump",
+    "Low gravity",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -111,8 +112,9 @@ pub const COORDS: usize = 47;
 pub const HIDE_CAR: usize = 48;
 pub const FREEZE_CAR: usize = 49;
 pub const SUPER_JUMP: usize = 50;
+pub const LOW_GRAVITY: usize = 51;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 7] = [
+pub const MORE_HELP: [&str; 8] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
@@ -120,7 +122,12 @@ pub const MORE_HELP: [&str; 7] = [
     "The car you are in cannot be seen; it shows again when you turn this off",
     "The car you are in stays where it is, even in the air, until you turn this off",
     "Jumps go as high as a roof; turn on No fall damage too",
+    "You fall about a third as fast: longer jumps, softer drops",
 ];
+/// Low gravity: gravity is on for one tick in this many while you are in the air.
+pub const LOW_GRAVITY_EVERY: u32 = 3;
+// IS_PED_FALLING: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const IS_PED_FALLING: u64 = 0x0E3B_205C_046D_5EFD;
 /// Super jump: how fast a jump goes up, m/s, and how much of your run speed it keeps going forward.
 pub const JUMP_UP: f32 = 14.0;
 pub const JUMP_CARRY: f32 = 1.4;
@@ -541,6 +548,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         HIDE_CAR if sticky => hide_car(c.veh),
         FREEZE_CAR if sticky => freeze_car(c.veh, true),
         SUPER_JUMP => super_jump(c),
+        LOW_GRAVITY => low_gravity(c),
         FAST_CLOCK if slow => {
             let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
             CLOCK_MIN.store(m, Ordering::Relaxed);
@@ -769,6 +777,7 @@ fn restore(i: usize, c: &Ctx) {
         CRUISE => CRUISE_AT.store(0, Ordering::Relaxed),
         HIDE_CAR => hide_car(None),
         FREEZE_CAR => freeze_car(None, false),
+        LOW_GRAVITY if !is_on(JETPACK) => ent(SET_PED_GRAVITY, c.ped, &[1]),
         COORDS => *HERE.lock().unwrap() = [f32::NAN; 4],
         FREECAM => cam_off(),
         JETPACK => jet_off(c.ped),
@@ -912,6 +921,21 @@ fn super_jump(c: &Ctx) {
     let fwd = sub(world(c.ped, [0.0, 1.0, 0.0]), vec_of(&p));
     let speed = native(GET_ENTITY_SPEED, &c.ped).map_or(0.0, |r| f32::from_bits(r[0] as u32));
     ent(SET_ENTITY_VELOCITY, c.ped, &crate::scriptthread::v3(jump_velocity(fwd, speed)));
+}
+
+/// Whether gravity pulls on tick `n` of a time in the air with Low gravity on.
+pub fn gravity_on(n: u32) -> bool {
+    n % LOW_GRAVITY_EVERY == 0
+}
+
+fn low_gravity(c: &Ctx) {
+    static TICK: AtomicU32 = AtomicU32::new(0);
+    if c.veh.is_some() || is_on(NOCLIP) || is_on(JETPACK) {
+        return;
+    }
+    let air = [IS_PED_JUMPING, IS_PED_FALLING].iter().any(|&id| native(id, &c.ped).is_some_and(|r| r[0] & 0xff != 0));
+    let n = if air { TICK.fetch_add(1, Ordering::Relaxed) } else { TICK.store(0, Ordering::Relaxed); 0 };
+    ent(SET_PED_GRAVITY, c.ped, &[u64::from(!air || gravity_on(n))]);
 }
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
@@ -1354,6 +1378,12 @@ fn cam_off() {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn low_gravity_pulls_one_tick_in_three() {
+        let on: Vec<bool> = (0..6).map(super::gravity_on).collect();
+        assert_eq!(on, [true, false, false, true, false, false]);
+    }
+
+    #[test]
     fn super_jump_goes_up_and_keeps_the_run() {
         use super::{JUMP_CARRY, JUMP_UP, jump_velocity};
         assert_eq!(jump_velocity([0.0, 1.0, 0.0], 0.0), [0.0, 0.0, JUMP_UP], "standing: straight up");
@@ -1407,7 +1437,7 @@ mod tests {
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
-        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump"]);
+        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump", "Low gravity"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS | 1 << FREEZE_CAR);
         assert!(!is_on(CRUISE) && is_on(COORDS) && !is_on(FREEZE_CAR), "a restart does not freeze the next car");
