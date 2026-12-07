@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 53] = [
+pub const NAMES: [&str; 54] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -61,6 +61,7 @@ pub const NAMES: [&str; 53] = [
     "Super jump",
     "Low gravity",
     "No camera shake",
+    "Gravity gun",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -115,8 +116,9 @@ pub const FREEZE_CAR: usize = 49;
 pub const SUPER_JUMP: usize = 50;
 pub const LOW_GRAVITY: usize = 51;
 pub const NO_SHAKE: usize = 52;
+pub const GRAVITY_GUN: usize = 53;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 9] = [
+pub const MORE_HELP: [&str; 10] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
@@ -126,6 +128,7 @@ pub const MORE_HELP: [&str; 9] = [
     "Jumps go as high as a roof; turn on No fall damage too",
     "You fall about a third as fast: longer jumps, softer drops",
     "The camera stops shaking: blasts, rough roads, being hit",
+    "Hold right mouse on a person or car to lift it; shoot to throw it, let go to drop it",
 ];
 // STOP_GAMEPLAY_CAM_SHAKING: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
 const STOP_GAMEPLAY_CAM_SHAKING: u64 = 0x6F04_9A06_1F21_BC2D;
@@ -1464,7 +1467,7 @@ mod tests {
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
-        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump", "Low gravity", "No camera shake"]);
+        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump", "Low gravity", "No camera shake", "Gravity gun"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS | 1 << FREEZE_CAR);
         assert!(!is_on(CRUISE) && is_on(COORDS) && !is_on(FREEZE_CAR), "a restart does not freeze the next car");

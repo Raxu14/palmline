@@ -38,6 +38,29 @@ const ADD_EXPLOSION: u64 = 0x6256_DACF_8290_A709;
 // IS_ENTITY_A_VEHICLE: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
 const IS_ENTITY_A_VEHICLE: u64 = 0xA033_13B3_3C26_950B;
 
+const GET_GAMEPLAY_CAM_COORD: u64 = 0xF467_A691_A6AC_DFDF;
+const GET_GAMEPLAY_CAM_ROT: u64 = 0xA7D6_A859_FDAD_2D4A;
+/// Gravity gun: how far ahead of the camera a lifted thing floats, how hard it is pulled there, how fast a throw goes.
+pub const HOLD_AT: f32 = 8.0;
+pub const PULL: f32 = 6.0;
+pub const THROW: f32 = 60.0;
+const MAX_PULL: f32 = 40.0;
+/// What the gravity gun holds.
+static HELD: Mutex<Option<[u64; 2]>> = Mutex::new(None);
+
+/// Which way the camera looks, from its rotation in degrees (pitch, roll, yaw); the same way Fly reads it.
+pub fn cam_forward(rot: [f32; 3]) -> [f32; 3] {
+    let [pitch, _, yaw] = rot.map(f32::to_radians);
+    [yaw.sin() * pitch.cos(), yaw.cos() * pitch.cos(), pitch.sin()]
+}
+
+/// The velocity that pulls something at `at` to `to`, capped so it does not tear off.
+pub fn pull(at: [f32; 3], to: [f32; 3]) -> [f32; 3] {
+    let v: [f32; 3] = std::array::from_fn(|i| (to[i] - at[i]) * PULL);
+    let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if n > MAX_PULL { v.map(|x| x * MAX_PULL / n) } else { v }
+}
+
 /// What Freeze holds still, so a second shot lets it go.
 static FROZEN: Mutex<Vec<[u64; 2]>> = Mutex::new(Vec::new());
 /// A ped Delete could not remove from here: the worker removes it the slower way.
@@ -73,26 +96,33 @@ fn yes(id: u64, args: &[u64]) -> bool {
     native(id, args).is_some_and(|r| r[0] & 0xff != 0)
 }
 
-pub fn tick() {
-    static SHOOTING: AtomicBool = AtomicBool::new(false);
-    let action = ACTION.load(Ordering::Relaxed) % ACTIONS.len();
-    if action == 0 {
-        return;
-    }
-    let Some(p) = native(PLAYER_PED_ID, &[]) else { return };
-    let me = [p[0], p[1]];
-    if !fresh_shot(&SHOOTING, yes(IS_PED_SHOOTING, &me)) {
-        return;
-    }
+fn target(me: [u64; 2]) -> Option<[u64; 2]> {
     let pid = native(GET_PLAYER_INDEX, &[]).map_or(0, |r| r[0] & 0xffff_ffff);
     let aimed = |id: u64| {
         let mut buf = [0u64; 2];
         yes(id, &[pid, buf.as_mut_ptr() as u64]).then_some(buf).filter(|b| b[0] != 0)
     };
-    let Some(t) = aimed(GET_ENTITY_PLAYER_IS_FREE_AIMING_AT).or_else(|| aimed(GET_PLAYER_TARGET_ENTITY)) else { return };
-    if t == me || !yes(DOES_ENTITY_EXIST, &t) || yes(IS_ENTITY_A_MISSION_ENTITY, &t) {
+    aimed(GET_ENTITY_PLAYER_IS_FREE_AIMING_AT)
+        .or_else(|| aimed(GET_PLAYER_TARGET_ENTITY))
+        .filter(|&t| t != me && yes(DOES_ENTITY_EXIST, &t) && !yes(IS_ENTITY_A_MISSION_ENTITY, &t))
+}
+
+fn set_velocity(t: [u64; 2], v: [f32; 3]) {
+    let v = v3(v);
+    native(SET_ENTITY_VELOCITY, &[t[0], t[1], v[0], v[1]]);
+}
+
+pub fn tick() {
+    static SHOOTING: AtomicBool = AtomicBool::new(false);
+    let Some(p) = native(PLAYER_PED_ID, &[]) else { return };
+    let me = [p[0], p[1]];
+    let shot = fresh_shot(&SHOOTING, yes(IS_PED_SHOOTING, &me));
+    gravity_gun(me, shot);
+    let action = ACTION.load(Ordering::Relaxed) % ACTIONS.len();
+    if action == 0 || !shot || HELD.lock().unwrap().is_some() {
         return;
     }
+    let Some(t) = target(me) else { return };
     let ped = yes(IS_ENTITY_A_PED, &t);
     match action {
         DELETE => {
@@ -123,6 +153,34 @@ pub fn tick() {
     }
 }
 
+fn gravity_gun(me: [u64; 2], shot: bool) {
+    let mut held = HELD.lock().unwrap();
+    let holding = crate::toggles::is_on(crate::toggles::GRAVITY_GUN) && crate::pressed(0x02) && !crate::menu::is_open();
+    if !holding {
+        *held = None;
+        return;
+    }
+    let Some(t) = held.or_else(|| target(me)) else { return };
+    if !yes(DOES_ENTITY_EXIST, &t) {
+        *held = None;
+        return;
+    }
+    let (Some(cam), Some(rot), Some(at)) = (native(GET_GAMEPLAY_CAM_COORD, &[]), native(GET_GAMEPLAY_CAM_ROT, &[2]), native(GET_ENTITY_COORDS, &[t[0], t[1], 0])) else { return };
+    let (cam, at) = (crate::scriptthread::to_v3(&cam), crate::scriptthread::to_v3(&at));
+    let fwd = cam_forward(crate::scriptthread::to_v3(&rot));
+    if held.is_none() && yes(IS_ENTITY_A_PED, &t) {
+        native(SET_PED_CAN_RAGDOLL, &[t[0], t[1], 1]);
+    }
+    if shot && held.is_some() {
+        set_velocity(t, fwd.map(|x| x * THROW));
+        *held = None;
+        return;
+    }
+    let to: [f32; 3] = std::array::from_fn(|i| cam[i] + fwd[i] * HOLD_AT);
+    set_velocity(t, pull(at, to));
+    *held = Some(t);
+}
+
 /// Worker side: removes a ped Delete left behind.
 pub fn worker_tick() {
     if let Some(t) = PENDING.lock().unwrap().take() {
@@ -132,6 +190,16 @@ pub fn worker_tick() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn gravity_gun_pulls_toward_the_hold_point_and_caps() {
+        assert_eq!(pull([0.0; 3], [1.0, 0.0, 0.0]), [PULL, 0.0, 0.0]);
+        let far = pull([0.0; 3], [100.0, 0.0, 0.0]);
+        assert!((far[0] - 40.0).abs() < 1e-3, "{far:?}");
+        let f = cam_forward([0.0, 0.0, 0.0]);
+        assert!(f[0].abs() < 1e-6 && (f[1] - 1.0).abs() < 1e-6 && f[2].abs() < 1e-6);
+        assert!((cam_forward([90.0, 0.0, 0.0])[2] - 1.0).abs() < 1e-6, "pitch 90 looks straight up");
+    }
+
     use super::*;
 
     #[test]
