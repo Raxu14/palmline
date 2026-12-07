@@ -258,7 +258,7 @@ const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
-    ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 47]),
+    ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 52, TOGGLE + 47]),
     ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[SUB + 26, 42, MENU_COLOUR, MENU_SIZE, 98, SUB + 23, 80, 91]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),

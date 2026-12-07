@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 52] = [
+pub const NAMES: [&str; 53] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -60,6 +60,7 @@ pub const NAMES: [&str; 52] = [
     "Freeze car",
     "Super jump",
     "Low gravity",
+    "No camera shake",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -113,8 +114,9 @@ pub const HIDE_CAR: usize = 48;
 pub const FREEZE_CAR: usize = 49;
 pub const SUPER_JUMP: usize = 50;
 pub const LOW_GRAVITY: usize = 51;
+pub const NO_SHAKE: usize = 52;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 8] = [
+pub const MORE_HELP: [&str; 9] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
@@ -123,7 +125,10 @@ pub const MORE_HELP: [&str; 8] = [
     "The car you are in stays where it is, even in the air, until you turn this off",
     "Jumps go as high as a roof; turn on No fall damage too",
     "You fall about a third as fast: longer jumps, softer drops",
+    "The camera stops shaking: blasts, rough roads, being hit",
 ];
+// STOP_GAMEPLAY_CAM_SHAKING: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const STOP_GAMEPLAY_CAM_SHAKING: u64 = 0x6F04_9A06_1F21_BC2D;
 /// Low gravity: gravity is on for one tick in this many while you are in the air.
 pub const LOW_GRAVITY_EVERY: u32 = 3;
 // IS_PED_FALLING: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
@@ -549,6 +554,9 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         FREEZE_CAR if sticky => freeze_car(c.veh, true),
         SUPER_JUMP => super_jump(c),
         LOW_GRAVITY => low_gravity(c),
+        NO_SHAKE => {
+            native(STOP_GAMEPLAY_CAM_SHAKING, &[1]);
+        }
         FAST_CLOCK if slow => {
             let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
             CLOCK_MIN.store(m, Ordering::Relaxed);
@@ -1437,7 +1445,7 @@ mod tests {
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
         assert_eq!(NAMES[CRUISE..COORDS + 1], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
-        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump", "Low gravity"]);
+        assert_eq!(NAMES[HIDE_CAR..], ["Invisible car", "Freeze car", "Super jump", "Low gravity", "No camera shake"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
         set_bits(1 << CRUISE | 1 << COORDS | 1 << FREEZE_CAR);
         assert!(!is_on(CRUISE) && is_on(COORDS) && !is_on(FREEZE_CAR), "a restart does not freeze the next car");
