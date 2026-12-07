@@ -147,7 +147,10 @@ const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
 const GET_ENTITY_HEADING: u64 = 0x91D0_AAF8_3DCF_226A;
 /// Game minutes a real second adds with Fast clock on: 24 h in 4 min.
 pub const CLOCK_STEP_MIN: u32 = 6;
-/// Fast clock time of day in minutes; starts at the picked time of day, else 12:00.
+/// Fast clock time of day in minutes; starts at the game's own clock.
+// GET_CLOCK_HOURS, GET_CLOCK_MINUTES: from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
+const GET_CLOCK_MINUTES: u64 = 0x47DC_2440_B1E9_DDCE;
 pub static CLOCK_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
 static CRUISE_AT: AtomicU32 = AtomicU32::new(0);
 /// Where the player stands and faces: x, y, z, heading; NaN when Show coordinates is off.
@@ -557,8 +560,9 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         NO_SHAKE => {
             native(STOP_GAMEPLAY_CAM_SHAKING, &[1]);
         }
-        FAST_CLOCK if slow => {
-            let m = next_clock(CLOCK_MIN.load(Ordering::Relaxed));
+        FAST_CLOCK if slow || first => {
+            let was = if first { game_clock().unwrap_or(u32::MAX) } else { CLOCK_MIN.load(Ordering::Relaxed) };
+            let m = next_clock(was);
             CLOCK_MIN.store(m, Ordering::Relaxed);
             native(SET_CLOCK_TIME, &[u64::from(m / 60), u64::from(m % 60), 0, 0]);
         }
@@ -944,6 +948,18 @@ fn low_gravity(c: &Ctx) {
     let air = [IS_PED_JUMPING, IS_PED_FALLING].iter().any(|&id| native(id, &c.ped).is_some_and(|r| r[0] & 0xff != 0));
     let n = if air { TICK.fetch_add(1, Ordering::Relaxed) } else { TICK.store(0, Ordering::Relaxed); 0 };
     ent(SET_PED_GRAVITY, c.ped, &[u64::from(!air || gravity_on(n))]);
+}
+
+/// The game's clock in minutes after midnight.
+fn game_clock() -> Option<u32> {
+    let h = native(GET_CLOCK_HOURS, &[])?[0] as u32;
+    let m = native(GET_CLOCK_MINUTES, &[])?[0] as u32;
+    clock_minutes(h, m)
+}
+
+/// `h`:`m` in minutes after midnight, None when it is not a time of day.
+pub fn clock_minutes(h: u32, m: u32) -> Option<u32> {
+    (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
@@ -1433,6 +1449,9 @@ mod tests {
         assert_eq!(super::next_clock(23 * 60 + 58), 4);
         assert_eq!(super::next_clock(600), 600 + super::CLOCK_STEP_MIN);
         assert_eq!(24 * 60 / super::CLOCK_STEP_MIN, 240, "a day in four minutes at one step a second");
+        assert_eq!(super::clock_minutes(18, 45), Some(1125));
+        assert_eq!(super::clock_minutes(24, 0), None);
+        assert_eq!(super::clock_minutes(3, 60), None);
     }
 
     #[test]
