@@ -9,7 +9,7 @@
   <img alt="Menu languages: EN, PL, RU, TR, ZH" src="https://img.shields.io/badge/menu-EN%20%C2%B7%20PL%20%C2%B7%20RU%20%C2%B7%20TR%20%C2%B7%20ZH-f4a261">
 </p>
 
-<p align="center"><a href="#english">English</a> · <a href="#polski">Polski</a></p>
+<p align="center"><a href="#english">English</a> · <a href="#polski">Polski</a> · <a href="#русский">Русский</a></p>
 
 ## English
 
@@ -72,6 +72,32 @@ Testowane na launcherze larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
 
 Zasady w `AGENTS.md`: każdy napis menu w każdym języku (`translations/`), nazwy gry nie piszemy,
 niczego z plików gry nie commitujemy.
+
+## Русский
+
+**Palmline** — внутриигровое мод-меню для игры, запущенной через лаунчер **larp**. Один DLL в папке
+`mods\` лаунчера; в игре меню открывается клавишей **F8**.
+
+### Возможности
+
+- **Вкладки:** Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money,
+  Story, Camera, Menu. Переключение — **Q / E** (LB / RB на геймпаде).
+- **Наборы:** Drive, Chaos, Calm. Удерживайте **F6** и нажмите **1 / 2 / 3**, чтобы включить набор,
+  не открывая меню.
+- **Поиск:** нажмите **Tab** на любой странице и введите несколько букв, чтобы найти любую опцию.
+- **Внизу:** частота кадров игры (из лога лаунчера) и расход RAM.
+- **Пять языков:** English, Polski, Русский, Türkçe, 中文 (вкладка Menu → Language).
+
+Скриншоты — выше, в английской части.
+
+### Проверено на
+
+Проверено на лаунчере larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
+
+### Для участников
+
+Правила — в `AGENTS.md`: каждая строка меню на всех языках (`translations/`), название игры не
+пишем, ничего из файлов игры не коммитим.
 
 ---
 
