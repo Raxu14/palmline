@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 47] = [
+pub const NAMES: [&str; 48] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -55,6 +55,7 @@ pub const NAMES: [&str; 47] = [
     "Cruise control",
     "Rainbow paint",
     "Fast clock",
+    "Show coordinates",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -103,18 +104,23 @@ pub const VIGNETTE_BIT: usize = 43;
 pub const CRUISE: usize = 44;
 pub const RAINBOW: usize = 45;
 pub const FAST_CLOCK: usize = 46;
+pub const COORDS: usize = 47;
 /// Help for the toggles from `CRUISE` on, in order.
-pub const MORE_HELP: [&str; 3] = [
+pub const MORE_HELP: [&str; 4] = [
     "Holds the speed you drive at; speeding up raises it, braking hard lets go",
     "The car you are in changes colour every second",
     "A whole day goes by in four minutes",
+    "Where you stand (x, y, z) and which way you face, while the menu is closed",
 ];
 const SET_CLOCK_TIME: u64 = 0x04D2_1127_C5AD_3A60;
+const GET_ENTITY_HEADING: u64 = 0x91D0_AAF8_3DCF_226A;
 /// Game minutes a real second adds with Fast clock on: 24 h in 4 min.
 pub const CLOCK_STEP_MIN: u32 = 6;
 /// Fast clock time of day in minutes; starts at the picked time of day, else 12:00.
 pub static CLOCK_MIN: AtomicU32 = AtomicU32::new(u32::MAX);
 static CRUISE_AT: AtomicU32 = AtomicU32::new(0);
+/// Where the player stands and faces: x, y, z, heading; NaN when Show coordinates is off.
+pub static HERE: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([f32::NAN; 4]);
 pub static DEV_OFF: AtomicU32 = AtomicU32::new(0);
 pub const DEV_SPEEDO: u32 = 1;
 pub const DEV_ALPHA: u32 = 2;
@@ -492,6 +498,11 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
             CLOCK_MIN.store(m, Ordering::Relaxed);
             native(SET_CLOCK_TIME, &[u64::from(m / 60), u64::from(m % 60), 0, 0]);
         }
+        COORDS => {
+            let p = native(GET_ENTITY_COORDS, &[c.ped[0], c.ped[1], 0]).map(|r| vec_of(&r));
+            let h = native(GET_ENTITY_HEADING, &c.ped).map_or(f32::NAN, |r| f32::from_bits(r[0] as u32));
+            *HERE.lock().unwrap() = p.map_or([f32::NAN; 4], |p| [p[0], p[1], p[2], h]);
+        }
         CAR_FIX if slow => c.veh.into_iter().for_each(|v| ent(SET_VEHICLE_FIXED, v, &[])),
         CAR_CLEAN if sticky => c.veh.into_iter().for_each(|v| {
             ent(RESET_ALL_VEHICLE_DIRT, v, &[]);
@@ -708,6 +719,7 @@ fn restore(i: usize, c: &Ctx) {
         SPEEDO => SPEED.store(f32::NAN.to_bits(), Ordering::Relaxed),
         SEE_THROUGH => ent(RESET_ENTITY_ALPHA, c.ped, &[]),
         CRUISE => CRUISE_AT.store(0, Ordering::Relaxed),
+        COORDS => *HERE.lock().unwrap() = [f32::NAN; 4],
         FREECAM => cam_off(),
         JETPACK => jet_off(c.ped),
         STAGGER => {
@@ -784,6 +796,12 @@ const DECALS: [u32; 14] = [
     0xFB7C_BAE9, 0x94AD_7EE9, 0xBF73_69A1, 0x7549_1AE1, 0x15C3_FB77, 0x1E52_3A91,
 ];
 const TINTS: [[f32; 3]; 4] = [[0.69, 0.518, 0.192], [0.35, 0.25, 0.15], [0.45, 0.38, 0.28], [0.25, 0.2, 0.14]];
+
+/// The Show coordinates line: x, y, z and heading, or None while it is off or unknown.
+pub fn coords_text() -> Option<String> {
+    let [x, y, z, h] = *HERE.lock().unwrap();
+    (is_on(COORDS) && x.is_finite()).then(|| format!("X {x:.1}    Y {y:.1}    Z {z:.1}    {:.0}°", if h.is_finite() { h.rem_euclid(360.0) } else { 0.0 }))
+}
 
 /// The Fast clock minute after `m` (u32::MAX: not started yet).
 pub fn next_clock(m: u32) -> u32 {
@@ -1250,11 +1268,12 @@ mod tests {
     #[test]
     fn new_toggles_have_help_and_cruise_is_not_restored() {
         use super::*;
-        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint", "Fast clock"]);
+        assert_eq!(NAMES[CRUISE..], ["Cruise control", "Rainbow paint", "Fast clock", "Show coordinates"]);
         assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
-        set_bits(1 << CRUISE);
-        assert!(!is_on(CRUISE));
+        set_bits(1 << CRUISE | 1 << COORDS);
+        assert!(!is_on(CRUISE) && is_on(COORDS));
         set_bits(0);
+        assert_eq!(coords_text(), None);
     }
 
     #[test]

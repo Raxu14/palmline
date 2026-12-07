@@ -252,7 +252,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Teleport", "Waypoint, mission objective, nuke, forward, up, 10 saved positions", &[9, 53, 74, 5, 6, 7]),
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
-    ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43]),
+    ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 47]),
     ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, 98, SUB + 23, 80, 91]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
@@ -2366,13 +2366,24 @@ unsafe fn draw(h: HWND, origin: POINT, client_w: i32, client_h: i32) {
         let open = MENU.lock().unwrap().open;
         let banner = if open { None } else { closed_banner() };
         let gauge = (!open && banner.is_none()).then(crate::toggles::gauge).flatten();
-        let frame = crate::perf::timed(crate::perf::RENDER, || if open { render(client_h) } else if let Some((t, keys)) = banner { render_prompt(client_h, &t, keys) } else { gauge.and_then(|(v, top)| render_gauge(client_h, v, top)) });
+        let coords = (!open && banner.is_none() && gauge.is_none()).then(crate::toggles::coords_text).flatten();
+        let frame = crate::perf::timed(crate::perf::RENDER, || {
+            if open {
+                render(client_h)
+            } else if let Some((t, keys)) = banner {
+                render_prompt(client_h, &t, keys)
+            } else if let Some((v, top)) = gauge {
+                render_gauge(client_h, v, top)
+            } else {
+                coords.as_deref().and_then(|t| render_prompt(client_h, t, false))
+            }
+        });
         let Some((w, hh, pixels)) = frame else {
             *LAST.lock().unwrap() = 0;
             return;
         };
         let m = (client_h as f32 / 1080.0 * 48.0) as i32;
-        let c = if gauge.is_some() { 3 } else { CORNER.load(Ordering::Relaxed) % 4 };
+        let c = if gauge.is_some() { 3 } else if coords.is_some() { 1 } else { CORNER.load(Ordering::Relaxed) % 4 };
         let dst = POINT { x: if c & 1 == 1 { origin.x + client_w - w - m } else { origin.x + m }, y: if c & 2 == 2 { origin.y + client_h - hh - m } else { origin.y + m } };
         if !push_needed(&mut LAST.lock().unwrap(), frame_key(w, hh, dst, &pixels)) {
             return;
@@ -2495,7 +2506,7 @@ unsafe fn wndproc_inner(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match msg {
             WM_TIMER => {
-                let open = (MENU.lock().unwrap().open || closed_banner().is_some() || crate::toggles::gauge().is_some()) && crate::game_focused();
+                let open = (MENU.lock().unwrap().open || closed_banner().is_some() || crate::toggles::gauge().is_some() || crate::toggles::coords_text().is_some()) && crate::game_focused();
                 if open && let Some(gw) = crate::shot::game_window() {
                     let mut r: RECT = std::mem::zeroed();
                     GetClientRect(gw, &mut r);
