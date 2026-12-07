@@ -253,7 +253,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 47]),
-    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, 98, SUB + 23, 80, 91]),
+    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, MENU_COLOUR, 98, SUB + 23, 80, 91]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
@@ -327,8 +327,22 @@ const ROOT: [&str; 100] = [
 /// Rows added after ROOT filled up to TOGGLE: action `EXTRA + k` is `MORE[k]`.
 const EXTRA: usize = 300;
 const STOP_CAR: usize = EXTRA;
-const MORE: [&str; 1] = ["Stop the car"];
-const MORE_HELP: [&str; 1] = ["The car you are in stops dead"];
+const MENU_COLOUR: usize = EXTRA + 1;
+const MORE: [&str; 2] = ["Stop the car", "Menu colour"];
+const MORE_HELP: [&str; 2] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)"];
+
+/// Steps the menu colour by one and says what it is now.
+fn step_look(i: usize, fwd: bool) -> String {
+    let (f, n) = (&THEME, THEMES.len());
+    let k = (f.load(Ordering::Relaxed) + if fwd { 1 } else { n - 1 }) % n;
+    f.store(k, Ordering::Relaxed);
+    look_label(i)
+}
+
+fn look_label(i: usize) -> String {
+    let v = THEMES[THEME.load(Ordering::Relaxed) % THEMES.len()].0;
+    format!("{}: {}", tr(MORE[i - EXTRA]), tr(v))
+}
 
 const QUICK_PICKS: [(&str, u64); 11] = [
     ("Mandy", 0x9546_0bfd_b390_7738),
@@ -582,6 +596,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             }
             t @ (105 | 106) => crate::toggles::level_label(t - 105),
             143 => crate::toggles::vignette_label(),
+            k @ MENU_COLOUR => look_label(k),
             k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -730,6 +745,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         94..=96 => apply_preset(g, i - 94),
         97 => format!("{} + 1 / 2 / 3", key_name(KEY_ACT.load(Ordering::Relaxed))),
         t if t == TOGGLE + crate::toggles::CRUISE && !crate::toggles::is_on(crate::toggles::CRUISE) && !crate::toggles::in_vehicle() => "get in a car and drive first".into(),
+        k @ MENU_COLOUR => step_look(k, true),
         STOP_CAR if !crate::toggles::in_vehicle() => "get in a car first".into(),
         STOP_CAR => {
             crate::toggles::once(crate::toggles::STOP);
@@ -1051,6 +1067,7 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         46 => at(people::COUNT.load(Ordering::Relaxed), people::COUNTS.len()),
         66 => at(people::GUARD_COUNT.load(Ordering::Relaxed), people::GUARD_SIZES.len()),
         42 => at(CORNER.load(Ordering::Relaxed), CORNERS.len()),
+        MENU_COLOUR => at(THEME.load(Ordering::Relaxed), THEMES.len()),
         98 => Some((Some(crate::lang::slider().0), crate::lang::slider().1)),
         99 => at(crate::hotkey::pad_choice(), crate::hotkey::PAD_CHOICES.len()),
         52 => at(HERE.lock().unwrap().crime, 7),
@@ -1077,6 +1094,7 @@ fn slide_back(g: &Game, i: usize) -> String {
             CORNER.store(c, Ordering::Relaxed);
             format!("{}: {}", tr("Menu"), tr(CORNERS[c]))
         }
+        k @ MENU_COLOUR => step_look(k, false),
         98 => crate::lang::step(false),
         99 => format!("{}: {}", tr(ROOT[99]), crate::hotkey::step_pad(false)),
         52 => crate::wanted::prev_crime_tier(),
@@ -1753,6 +1771,25 @@ static TOAST: Mutex<Option<(String, std::time::Instant)>> = Mutex::new(None);
 
 // Palmline palette ("Vice City"): pink header, light panel, white rows, teal for "on".
 const HEADER: u32 = 0xd4537e;
+/// Menu colours: name, header, panel, footer, accent. The first is Palmline's own pink.
+pub(crate) const THEMES: [(&str, [u32; 4]); 5] = [
+    ("Pink", [HEADER, PANEL, FOOT, TEAL]),
+    ("Blue", [0x2f6fd6, 0xeaf1fb, 0xc5d8f6, 0xe0861a]),
+    ("Purple", [0x7a4fd1, 0xf1ecfb, 0xdccdf5, 0x1d9e75]),
+    ("Green", [0x2e9b5f, 0xeaf7ef, 0xc8ecd6, 0xd4537e]),
+    ("Grey", [0x3b3b46, 0xededf1, 0xc9cad3, 0x1d9e75]),
+];
+pub(crate) static THEME: AtomicUsize = AtomicUsize::new(0);
+fn theme() -> [u32; 4] {
+    THEMES[THEME.load(Ordering::Relaxed) % THEMES.len()].1
+}
+fn header() -> u32 {
+    theme()[0]
+}
+fn accent() -> u32 {
+    theme()[3]
+}
+
 const PANEL: u32 = 0xfbeaf0;
 const ROW: u32 = 0xffffff;
 const INK: u32 = 0x4b1528;
@@ -1867,7 +1904,7 @@ fn render_view(v: View, client_h: i32) -> Option<Frame> {
             }
             t.as_ref().filter(|(s, at)| !s.is_empty() && (s == "working..." || at.elapsed().as_secs() < 4)).map(|(s, _)| s.clone())
         };
-        let shown = ((&title, &lines, sel, total, first, win, &status, hint, foot_keys, &toast, cur_tab), (KEY_OPEN.load(Ordering::Relaxed), crate::padmenu::active(), crate::lang::code(), crate::perf::status()));
+        let shown = ((&title, &lines, sel, total, first, win, &status, hint, foot_keys, &toast, cur_tab), (KEY_OPEN.load(Ordering::Relaxed), crate::padmenu::active(), crate::lang::code(), crate::perf::status(), THEME.load(Ordering::Relaxed)));
         static CACHE: Mutex<FrameCache> = Mutex::new(FrameCache { key: 0, frame: None });
         CACHE.lock().unwrap().get(view_key(&shown, client_h), || paint(client_h, title, lines, sel, total, first, win, hint, foot_keys, toast, cur_tab))
     }
@@ -1920,23 +1957,23 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
             }
         };
 
-        fill(px, &rect(0, 0, w, band), HEADER, HEADER);
+        fill(px, &rect(0, 0, w, band), header(), header());
         fill(px, &rect(0, band, w, head), 0xf8dfe8, 0xf8dfe8);
-        fill(px, &rect(0, head, w, panel_h), PANEL, PANEL);
-        fill(px, &rect(0, head + bar + rows_h, w, panel_h), FOOT, FOOT);
+        fill(px, &rect(0, head, w, panel_h), theme()[1], theme()[1]);
+        fill(px, &rect(0, head + bar + rows_h, w, panel_h), theme()[2], theme()[2]);
         alpha.push((rect(0, 0, w, panel_h), 255));
         if total > win {
             let track = rect(w - s(4), head + bar, w, head + bar + list_h);
             let th = (list_h as usize * win / total).max(s(16) as usize) as i32;
             let ty = head + bar + ((list_h - th) as usize * first / (total - win).max(1)) as i32;
             fill(px, &track, 0xf0d3de, 0xf0d3de);
-            fill(px, &rect(w - s(4), ty, w, ty + th), HEADER, HEADER);
+            fill(px, &rect(w - s(4), ty, w, ty + th), header(), header());
         }
         if toast.is_some() {
             let rt = rect(0, panel_h + gap, w, hh);
             fill(px, &rt, ROW, ROW);
             alpha.push((rt, 245));
-            fill(px, &rect(0, panel_h + gap, s(5), hh), TEAL, TEAL);
+            fill(px, &rect(0, panel_h + gap, s(5), hh), accent(), accent());
         }
 
         let bgr = |c: u32| ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff);
@@ -1974,7 +2011,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
         let open_key = key_name(KEY_OPEN.load(Ordering::Relaxed));
         let pill = rect(w - pad - s(46), (band - s(24)) / 2, w - pad, (band + s(24)) / 2);
         rounded(pill, s(12), 0xffffff, None);
-        text(&open_key, pill, HEADER, f_small, DT_CENTER);
+        text(&open_key, pill, header(), f_small, DT_CENTER);
         {
             // Tab strip: Q / E (LB / RB on a pad) at the ends, the tabs between, scrolled so the active one shows.
             let pad_on = crate::padmenu::active();
@@ -2002,7 +2039,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
             for (t, name) in TAB_NAMES.iter().enumerate() {
                 let r = rect(x, band, x + widths[t], head);
                 if t == cur_tab {
-                    let b = CreateSolidBrush(bgr(TEAL));
+                    let b = CreateSolidBrush(bgr(accent()));
                     FillRect(dc, &rect(r.left + s(6), head - s(3), r.right - s(6), head), b);
                     DeleteObject(b);
                 }
@@ -2020,7 +2057,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                 continue;
             }
             let r = rect(s(8), y + s(2), w - s(8) - sb, y + rh - s(2));
-            rounded(r, s(6), if *glow { 0xfde3ec } else { ROW }, is_sel.then_some(TEAL));
+            rounded(r, s(6), if *glow { 0xfde3ec } else { ROW }, is_sel.then_some(accent()));
             if let Tail::Slider(_, at, n) = tail {
                 let right = w - pad - sb;
                 let bx = right - s(SLIDER_VALUE) - s(8) - s(SLIDER_BAR);
@@ -2031,8 +2068,8 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                     let cur = *at == Some(j);
                     let hgt = if cur { s(14) } else { s(6) };
                     let c = match (cur, *is_sel) {
-                        (true, true) => TEAL,
-                        (true, false) => HEADER,
+                        (true, true) => accent(),
+                        (true, false) => header(),
                         _ => 0xf0d3de,
                     };
                     let nr = rect(x0, y + (rh - hgt) / 2, x1, y + (rh + hgt) / 2);
@@ -2051,13 +2088,13 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                 Tail::Toggle(on) => {
                     let (pw_, ph) = (s(50), s(22));
                     let (l, t) = (right - pw_, y + (rh - ph) / 2);
-                    let (c, tc) = if *on { (0xe1f5ee, ON_INK) } else { (PANEL, OFF_INK) };
+                    let (c, tc) = if *on { (0xe1f5ee, ON_INK) } else { (theme()[1], OFF_INK) };
                     rounded(rect(l, t, l + pw_, t + ph), ph / 2, c, None);
                     text(if *on { tr("ON") } else { tr("OFF") }, rect(l, t, l + pw_, t + ph), tc, f_small, DT_CENTER);
                     label_end = l - s(10);
                 }
                 Tail::More(n) => {
-                    text("\u{203a}", rect(right - s(16), y - s(2), right, y + rh - s(2)), HEADER, f_arrow, DT_RIGHT);
+                    text("\u{203a}", rect(right - s(16), y - s(2), right, y + rh - s(2)), header(), f_arrow, DT_RIGHT);
                     if let Some(n) = n {
                         text(&n.to_string(), rect(right - s(90), y, right - s(22), y + rh), dim, f_small, DT_RIGHT);
                     }
@@ -2066,7 +2103,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                 Tail::Field(typing) => {
                     let active = *typing || *is_sel;
                     let (bl, bt, br_, bb) = (s(10), y + s(4), w - s(10) - if total > win { s(4) } else { 0 }, y + rh - s(4));
-                    rounded(rect(bl, bt, br_, bb), (bb - bt) / 2, ROW, Some(if active { TEAL } else { 0xe3b5c6 }));
+                    rounded(rect(bl, bt, br_, bb), (bb - bt) / 2, ROW, Some(if active { accent() } else { 0xe3b5c6 }));
                     let (cx, cy, rr) = (bl + s(20), y + rh / 2 - s(2), s(6));
                     let ring = CreatePen(PS_SOLID, s(2), bgr(if active { INK } else { DIM }));
                     let op = SelectObject(dc, ring);
@@ -2082,7 +2119,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                         text(&format!("{l}|"), rect(tx, y, br_ - s(12), y + rh), INK, f_row, DT_LEFT);
                     } else {
                         text(tr("type to find anything, e.g. wanted"), rect(tx, y, br_ - s(56), y + rh), DIM, f_foot, DT_LEFT);
-                        text("Tab", rect(br_ - s(52), y, br_ - s(14), y + rh), if active { TEAL } else { DIM }, f_small, DT_RIGHT);
+                        text("Tab", rect(br_ - s(52), y, br_ - s(14), y + rh), if active { accent() } else { DIM }, f_small, DT_RIGHT);
                     }
                     continue;
                 }
@@ -2091,7 +2128,7 @@ fn paint(client_h: i32, title: String, lines: Vec<(bool, String, Tail, bool)>, s
                     if *is_sel {
                         text(&format!("\u{2039} {v} \u{203a}"), vr, INK, f_small, DT_RIGHT);
                     } else {
-                        text(v, vr, TEAL, f_small, DT_RIGHT);
+                        text(v, vr, accent(), f_small, DT_RIGHT);
                     }
                     label_end = right - s(SLIDER_VALUE) - s(16) - s(SLIDER_BAR);
                 }
@@ -2169,7 +2206,7 @@ fn render_prompt(client_h: i32, text: &str, keys: bool) -> Option<(i32, i32, Vec
         let px = std::slice::from_raw_parts_mut(bits as *mut u32, (w * h) as usize);
         for y in 0..h {
             for x in 0..w {
-                px[(y * w + x) as usize] = if x < s(5) { HEADER } else { PANEL };
+                px[(y * w + x) as usize] = if x < s(5) { header() } else { theme()[1] };
             }
         }
         let badges = [(RECT { left: w - s(206), top: s(14), right: w - s(170), bottom: h - s(14) }, key_name(KEY_ACT.load(Ordering::Relaxed)), tr("do it")), (RECT { left: w - s(104), top: s(14), right: w - s(68), bottom: h - s(14) }, key_name(KEY_OPEN.load(Ordering::Relaxed)), tr("menu"))];
@@ -2224,7 +2261,7 @@ fn render_prompt(client_h: i32, text: &str, keys: bool) -> Option<(i32, i32, Vec
 }
 
 fn dial_colour(f: f32) -> u32 {
-    let stops = [(0.0, TEAL), (0.4, FOOT), (0.7, HEADER), (1.0, OFF_INK)];
+    let stops = [(0.0, accent()), (0.4, theme()[2]), (0.7, header()), (1.0, OFF_INK)];
     let k = stops.windows(2).position(|w| f <= w[1].0).unwrap_or(2);
     let ((f0, a), (f1, b)) = (stops[k], stops[k + 1]);
     let t = ((f - f0) / (f1 - f0)).clamp(0.0, 1.0);
@@ -2319,7 +2356,7 @@ fn render_gauge(client_h: i32, speed: f32, top: f32) -> Option<(i32, i32, Vec<u3
                 }
             };
             let band = |lo: f32, hi: f32| ((r - lo + 0.5).min(hi - r + 0.5)).clamp(0.0, 1.0);
-            over(if on_dial { dial_colour(f) } else { HEADER }, band(r0 - s(4.0), r0 - s(1.5)) * edge);
+            over(if on_dial { dial_colour(f) } else { header() }, band(r0 - s(4.0), r0 - s(1.5)) * edge);
             if on_dial {
                 over(if f <= needle { dial_colour(f) } else { 0x4a2a3a }, band(r0 * 0.83, r0 * 0.88));
                 let along = |stp: f32| {
@@ -2336,8 +2373,8 @@ fn render_gauge(client_h: i32, speed: f32, top: f32) -> Option<(i32, i32, Vec<u3
             let len2 = vx * vx + vy * vy;
             let t = ((dx * vx + dy * vy) / len2).clamp(-0.12, 1.0);
             let d = (dx - vx * t).hypot(dy - vy * t);
-            over(HEADER, (s(2.2) + 0.5 - d).clamp(0.0, 1.0));
-            over(FOOT, (s(7.0) + 0.5 - r).clamp(0.0, 1.0));
+            over(header(), (s(2.2) + 0.5 - d).clamp(0.0, 1.0));
+            over(theme()[2], (s(7.0) + 0.5 - r).clamp(0.0, 1.0));
             let a8 = (a.clamp(0.0, 1.0) * 255.0) as u32;
             let pm = |sh: u32| (((c >> sh) & 0xff) * a8 / 255) << sh;
             px[(y * w + x) as usize] = a8 << 24 | pm(16) | pm(8) | pm(0);
@@ -2623,10 +2660,10 @@ mod tests {
             (w, px, n)
         };
         let at = |x: i32, y: i32| px[(y * w + x) as usize];
-        assert_eq!(at(w / 2, 10), 0xff00_0000 | HEADER, "pink header");
+        assert_eq!(at(w / 2, 10), 0xff00_0000 | header(), "pink header");
         let y = HEAD + TABS + BAR + ROW_H * (lines - 1) + ROW_H / 2;
         assert_eq!(at(14, y), 0xffff_ffff, "white row");
-        assert_eq!(at(3, y), 0xff00_0000 | PANEL, "light panel beside the rows");
+        assert_eq!(at(3, y), 0xff00_0000 | theme()[1], "light panel beside the rows");
     }
 
     #[test]
@@ -2708,6 +2745,20 @@ mod tests {
     }
 
     #[test]
+    fn menu_look_steps_round_and_paints() {
+        assert_eq!(THEMES[0].1, [HEADER, PANEL, FOOT, TEAL], "Pink is the original look");
+        assert_eq!(step_look(MENU_COLOUR, false), "Menu colour: Grey");
+        assert_eq!(step_look(MENU_COLOUR, true), "Menu colour: Pink");
+        assert!(slider(MENU_COLOUR) == Some((Some(0), THEMES.len())));
+        assert_eq!(slide_back_look(), "Menu colour: Grey");
+        step_look(MENU_COLOUR, true);
+    }
+
+    fn slide_back_look() -> String {
+        step_look(MENU_COLOUR, false)
+    }
+
+    #[test]
     fn extra_rows_are_on_a_page_with_help() {
         for k in 0..MORE.len() {
             assert!(SECTIONS.iter().any(|s| s.2.contains(&(EXTRA + k))), "{} is on no page", MORE[k]);
@@ -2766,6 +2817,7 @@ mod tests {
         v.extend(toggles::NAMES);
         v.extend(MORE);
         v.extend(VEHICLE_CLASSES.iter().map(|c| c.1).chain(["Other", "D-pad down"]));
+        v.extend(THEMES.iter().map(|t| t.0));
         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&people::NEAR_ACTIONS));
         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));
         v.extend(toggles::WEATHERS.iter().map(|w| w.0).chain(toggles::VIGNETTES.iter().map(|w| w.0)).chain(toggles::FLY.iter().map(|w| w.0)).chain(esp::MODES.iter().map(|m| m.0)));
