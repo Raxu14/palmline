@@ -256,6 +256,17 @@ pub const BOOST: u32 = 2;
 pub const REFUEL: u32 = 4;
 pub const FILTHY: u32 = 8;
 pub const STOP: u32 = 16;
+pub const LAUNCH: u32 = 32;
+/// Launch: speed along the car's nose and straight up, m/s.
+pub const LAUNCH_SPEED: [f32; 2] = [25.0, 18.0];
+/// The launch velocity for a car whose nose points `fwd` (any length; flattened to the ground).
+pub fn launch_velocity(fwd: [f32; 3]) -> [f32; 3] {
+    let n = fwd[0].hypot(fwd[1]);
+    if n < 1e-3 {
+        return [0.0, 0.0, LAUNCH_SPEED[1]];
+    }
+    [fwd[0] / n * LAUNCH_SPEED[0], fwd[1] / n * LAUNCH_SPEED[0], LAUNCH_SPEED[1]]
+}
 static ONCE: AtomicU32 = AtomicU32::new(0);
 
 pub fn in_vehicle() -> bool {
@@ -794,6 +805,12 @@ pub fn tick() {
         if once & REFUEL != 0 {
             ent(SET_PETROL_LEVEL_FRACTION, v, &[f(1.0)]);
         }
+        if once & LAUNCH != 0
+            && let Some(p) = native(GET_ENTITY_COORDS, &[v[0], v[1], 0])
+        {
+            let fwd = sub(world(v, [0.0, 1.0, 0.0]), vec_of(&p));
+            ent(SET_ENTITY_VELOCITY, v, &crate::scriptthread::v3(launch_velocity(fwd)));
+        }
         if once & STOP != 0 {
             ent(SET_VEHICLE_FORWARD_SPEED, v, &[f(0.0), 0]);
             ent(SET_ENTITY_VELOCITY, v, &crate::scriptthread::v3([0.0; 3]));
@@ -1301,6 +1318,15 @@ fn cam_off() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn launch_goes_along_the_nose_and_up() {
+        use super::{LAUNCH_SPEED, launch_velocity};
+        assert_eq!(launch_velocity([0.0, 2.0, 0.5]), [0.0, LAUNCH_SPEED[0], LAUNCH_SPEED[1]]);
+        let v = launch_velocity([3.0, -4.0, 0.0]);
+        assert!((v[0] - 15.0).abs() < 1e-4 && (v[1] + 20.0).abs() < 1e-4);
+        assert_eq!(launch_velocity([0.0, 0.0, 1.0]), [0.0, 0.0, LAUNCH_SPEED[1]], "nose straight up: just up");
+    }
+
     #[test]
     fn slow_motion_speed_steps_and_starts_where_it_was() {
         use super::*;
