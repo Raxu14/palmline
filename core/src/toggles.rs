@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-pub const NAMES: [&str; 44] = [
+pub const NAMES: [&str; 45] = [
     "No reload",
     "No ragdoll",
     "No fall damage",
@@ -52,6 +52,7 @@ pub const NAMES: [&str; 44] = [
     "Anyone can die",
     "No black bars",
     "Vignette",
+    "Cruise control",
 ];
 const AMMO: usize = 0;
 const RAGDOLL: usize = 1;
@@ -97,6 +98,12 @@ pub const RIOT: usize = 40;
 pub const ANYONE_DIES: usize = 41;
 const NO_BARS: usize = 42;
 pub const VIGNETTE_BIT: usize = 43;
+pub const CRUISE: usize = 44;
+/// Help for the toggles from `CRUISE` on, in order.
+pub const MORE_HELP: [&str; 1] = [
+    "Holds the speed you drive at; speeding up raises it, braking hard lets go",
+];
+static CRUISE_AT: AtomicU32 = AtomicU32::new(0);
 pub static DEV_OFF: AtomicU32 = AtomicU32::new(0);
 pub const DEV_SPEEDO: u32 = 1;
 pub const DEV_ALPHA: u32 = 2;
@@ -357,7 +364,7 @@ pub fn bits() -> u64 {
 }
 
 pub fn set_bits(b: u64) {
-    ON.store(b & ((1 << NAMES.len()) - 1) & !(1 << FREECAM) & !(1 << POWER) & !(1 << JETPACK) & !(1 << RIOT) & !(1 << ANYONE_DIES), Ordering::Relaxed);
+    ON.store(b & ((1 << NAMES.len()) - 1) & !(1 << CRUISE) & !(1 << FREECAM) & !(1 << POWER) & !(1 << JETPACK) & !(1 << RIOT) & !(1 << ANYONE_DIES), Ordering::Relaxed);
 }
 
 fn law() -> u64 {
@@ -468,6 +475,7 @@ fn apply(i: usize, c: &Ctx, first: bool, slow: bool) {
         }
         NO_BARS if !dev_off(DEV_BARS) => no_bars(),
         VIGNETTE_BIT => vignette(!dev_off(DEV_VIGNETTE)),
+        CRUISE => cruise(c, first),
         CAR_FIX if slow => c.veh.into_iter().for_each(|v| ent(SET_VEHICLE_FIXED, v, &[])),
         CAR_CLEAN if sticky => c.veh.into_iter().for_each(|v| {
             ent(RESET_ALL_VEHICLE_DIRT, v, &[]);
@@ -683,6 +691,7 @@ fn restore(i: usize, c: &Ctx) {
         }
         SPEEDO => SPEED.store(f32::NAN.to_bits(), Ordering::Relaxed),
         SEE_THROUGH => ent(RESET_ENTITY_ALPHA, c.ped, &[]),
+        CRUISE => CRUISE_AT.store(0, Ordering::Relaxed),
         FREECAM => cam_off(),
         JETPACK => jet_off(c.ped),
         STAGGER => {
@@ -759,6 +768,36 @@ const DECALS: [u32; 14] = [
     0xFB7C_BAE9, 0x94AD_7EE9, 0xBF73_69A1, 0x7549_1AE1, 0x15C3_FB77, 0x1E52_3A91,
 ];
 const TINTS: [[f32; 3]; 4] = [[0.69, 0.518, 0.192], [0.35, 0.25, 0.15], [0.45, 0.38, 0.28], [0.25, 0.2, 0.14]];
+
+/// What Cruise control does at `speed` m/s when it holds `want` m/s: Some(new hold) or None to let go.
+pub fn cruise_step(want: f32, speed: f32) -> Option<f32> {
+    if want <= 0.0 {
+        return (speed >= 3.0).then_some(speed);
+    }
+    if speed < want * 0.6 {
+        return None;
+    }
+    Some(want.max(speed))
+}
+
+fn cruise(c: &Ctx, first: bool) {
+    let off = || {
+        ON.fetch_and(!(1 << CRUISE), Ordering::Relaxed);
+        CRUISE_AT.store(0, Ordering::Relaxed);
+    };
+    let Some(v) = c.veh else { return off() };
+    let Some(speed) = native(GET_ENTITY_SPEED, &v).map(|r| f32::from_bits(r[0] as u32)) else { return };
+    let want = if first { 0.0 } else { f32::from_bits(CRUISE_AT.load(Ordering::Relaxed)) };
+    match cruise_step(want, speed) {
+        None => off(),
+        Some(w) => {
+            CRUISE_AT.store(w.to_bits(), Ordering::Relaxed);
+            if speed < w {
+                ent(SET_VEHICLE_FORWARD_SPEED, v, &[f(w), 0]);
+            }
+        }
+    }
+}
 
 fn rnd() -> f32 {
     (crate::spawn::random() >> 40) as f32 / (1u64 << 24) as f32
@@ -1111,6 +1150,26 @@ fn cam_off() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cruise_holds_raises_and_lets_go() {
+        use super::cruise_step;
+        assert_eq!(cruise_step(0.0, 1.0), None, "standing still: nothing to hold");
+        assert_eq!(cruise_step(0.0, 20.0), Some(20.0));
+        assert_eq!(cruise_step(20.0, 25.0), Some(25.0), "speeding up raises the hold");
+        assert_eq!(cruise_step(20.0, 15.0), Some(20.0), "a little slower: pushed back up");
+        assert_eq!(cruise_step(20.0, 11.0), None, "braking hard lets go");
+    }
+
+    #[test]
+    fn new_toggles_have_help_and_cruise_is_not_restored() {
+        use super::*;
+        assert_eq!(NAMES[CRUISE..], ["Cruise control"]);
+        assert_eq!(MORE_HELP.len(), NAMES.len() - CRUISE);
+        set_bits(1 << CRUISE);
+        assert!(!is_on(CRUISE));
+        set_bits(0);
+    }
+
     #[test]
     fn cutscene_skip_waits_for_a_picture_and_gives_up() {
         use super::skip_press;
