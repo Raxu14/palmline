@@ -2,29 +2,73 @@
   <img src="images/hero.png" alt="Palmline menu: Quick, Player and Vehicles tabs" width="100%">
 </p>
 
+<h3 align="center">A sunset-pink mod menu that lives inside the game</h3>
+
 <p align="center">
+  <a href="https://github.com/Raxu14/palmline/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Raxu14/palmline/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-d4537e">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-1f1f1f?logo=rust">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-1d9e75">
   <img alt="Menu languages: EN, PL, RU, TR, ZH" src="https://img.shields.io/badge/menu-EN%20%C2%B7%20PL%20%C2%B7%20RU%20%C2%B7%20TR%20%C2%B7%20ZH-f4a261">
 </p>
 
-<p align="center"><a href="#english">English</a> · <a href="#polski">Polski</a> · <a href="#русский">Русский</a></p>
+<p align="center">
+  <a href="#%EF%B8%8F-download">Download</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-controls">Controls</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-tested-on">Tested on</a> ·
+  <a href="#polski">Polski</a> ·
+  <a href="#русский">Русский</a>
+</p>
 
-## English
+**Palmline** is an in-game mod menu for the game run with the **larp** launcher. It sits in the
+launcher's `mods\` folder and opens over the game with **F8**.
 
-**Palmline** is an in-game mod menu for the game run with the **larp** launcher. One DLL in the
-launcher's `mods\` folder; in the game it opens with **F8**.
+## ⬇️ Download
 
-### Features
+Get **`palmline.dll`** and **`palmline_core.dll`** from
+[**Releases**](https://github.com/Raxu14/palmline/releases/latest) and put them in the launcher's
+`mods\` folder like this:
 
-- **Tabs:** Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money,
-  Story, Camera, Menu. Switch with **Q / E** (LB / RB on a controller).
-- **Presets:** Drive, Chaos, Calm. Hold **F6** and press **1 / 2 / 3** to apply one without
-  opening the menu.
-- **Search:** press **Tab** on any page and type a few letters to find any option.
-- **Footer:** the game's frame rate (read from the launcher's log) and RAM use.
-- **Five languages:** English, Polski, Русский, Türkçe, 中文 (Menu tab → Language).
+```text
+mods/
+├── palmline.dll
+└── palmline/
+    └── palmline_core.dll
+```
+
+## ✨ Features
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>🗂️ Tabs</b><br>Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money, Story, Camera, Menu. <b>Q / E</b> to switch.</td>
+    <td width="33%" valign="top"><b>⚡ One-key presets</b><br>Drive, Chaos, Calm. Hold <b>F6</b> and press <b>1 / 2 / 3</b>, no need to open the menu.</td>
+    <td width="33%" valign="top"><b>🔎 Search</b><br>Press <b>Tab</b> on any page and type a few letters to jump to any option.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>📊 Live footer</b><br>The game's frame rate, read from the launcher's log, and RAM use.</td>
+    <td valign="top"><b>🎮 Keyboard and controller</b><br>Full keyboard control, and a controller layout with bumpers for tabs.</td>
+    <td valign="top"><b>🌍 Five languages</b><br>English, Polski, Русский, Türkçe, 中文. Switch in Menu → Language.</td>
+  </tr>
+</table>
+
+## 🎹 Controls
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Open / close the menu | **F8** | **RB + D-pad left** |
+| Move | **↑ / ↓** (or numpad 8 / 2) | **D-pad up / down** |
+| Open, run, more on a slider | **→ / Enter** | **A** |
+| Back, less on a slider | **← / Backspace** | **B** |
+| Previous / next tab | **Q / E** | **LB / RB** |
+| Search | **Tab** | **Y** |
+| Jump 10 rows / to the ends | **PgUp / PgDn**, **Home / End** | |
+| Preset 1 / 2 / 3 | hold **F6** + **1 / 2 / 3** | |
+
+F8 and F6 can be changed in Menu → Keys.
+
+## 📸 Screenshots
 
 <table>
   <tr>
@@ -38,21 +82,24 @@ launcher's `mods\` folder; in the game it opens with **F8**.
   <img src="images/languages.png" alt="The Menu tab in English, Polish and Russian" width="100%">
 </p>
 
-### Tested on
+## ✅ Tested on
 
-Tested on the larp launcher (v1.1.6): <https://github.com/gamingwithhomie/larp>
+The larp launcher, v1.1.6: <https://github.com/gamingwithhomie/larp>
 
-### Contributing
+## 🤝 Contributing
 
-Rules are in `AGENTS.md`: every menu string in every language (`translations/`), never write the
-game's name, never commit anything from the game's files. `cargo test --release --locked` must pass.
+Rules are in [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md): every menu string in
+every language (`translations/`), never write the game's name, never commit anything from the
+game's files. `cargo test --release --locked` must pass. Changes are listed in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Polski
 
-**Palmline** to menu modów do gry uruchamianej przez launcher **larp**. Jeden plik DLL w folderze
-`mods\` launchera, a w grze otwiera się klawiszem **F8**.
+<details>
+<summary><b>Pokaż opis po polsku</b></summary>
 
-### Co potrafi
+**Palmline** to menu modów do gry uruchamianej przez launcher **larp**. Siedzi w folderze
+`mods\` launchera, a w grze otwiera się klawiszem **F8**.
 
 - **Zakładki:** Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money,
   Story, Camera, Menu. Zmiana zakładki: **Q / E** (LB / RB na padzie).
@@ -61,24 +108,24 @@ game's name, never commit anything from the game's files. `cargo test --release 
 - **Szukanie:** **Tab** na dowolnej stronie i kilka liter znajdzie każdą opcję.
 - **Na dole:** liczba klatek gry (z logu launchera) i zużycie RAM.
 - **Pięć języków:** English, Polski, Русский, Türkçe, 中文 (zakładka Menu → Language).
-
-Zrzuty ekranu są powyżej, w części angielskiej.
-
-### Testowane na
+- **Sterowanie:** tabela klawiszy jest wyżej, w części angielskiej.
+- **Pobieranie:** z [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` do
+  `mods\`, a `palmline_core.dll` do `mods\palmline\`.
 
 Testowane na launcherze larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
 
-### Dla kontrybutorów
+Zasady dla kontrybutorów są w `AGENTS.md`: każdy napis menu w każdym języku (`translations/`),
+nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
 
-Zasady w `AGENTS.md`: każdy napis menu w każdym języku (`translations/`), nazwy gry nie piszemy,
-niczego z plików gry nie commitujemy.
+</details>
 
 ## Русский
 
-**Palmline** — внутриигровое мод-меню для игры, запущенной через лаунчер **larp**. Один DLL в папке
-`mods\` лаунчера; в игре меню открывается клавишей **F8**.
+<details>
+<summary><b>Показать описание на русском</b></summary>
 
-### Возможности
+**Palmline** — внутриигровое мод-меню для игры, запущенной через лаунчер **larp**. Лежит в папке
+`mods\` лаунчера; в игре меню открывается клавишей **F8**.
 
 - **Вкладки:** Quick, Player, Weapons, Vehicles, Character, People, World, Police, Teleport, Money,
   Story, Camera, Menu. Переключение — **Q / E** (LB / RB на геймпаде).
@@ -87,19 +134,18 @@ niczego z plików gry nie commitujemy.
 - **Поиск:** нажмите **Tab** на любой странице и введите несколько букв, чтобы найти любую опцию.
 - **Внизу:** частота кадров игры (из лога лаунчера) и расход RAM.
 - **Пять языков:** English, Polski, Русский, Türkçe, 中文 (вкладка Menu → Language).
-
-Скриншоты — выше, в английской части.
-
-### Проверено на
+- **Управление:** таблица клавиш — выше, в английской части.
+- **Скачать:** в [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` — в
+  `mods\`, а `palmline_core.dll` — в `mods\palmline\`.
 
 Проверено на лаунчере larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
 
-### Для участников
+Правила для участников — в `AGENTS.md`: каждая строка меню на всех языках (`translations/`),
+название игры не пишем, ничего из файлов игры не коммитим.
 
-Правила — в `AGENTS.md`: каждая строка меню на всех языках (`translations/`), название игры не
-пишем, ничего из файлов игры не коммитим.
+</details>
 
 ---
 
-Based on worldsmith by worldsmithh. Licence: GPL-3.0-or-later (`LICENSE`), with the attribution
-term in `NOTICE.md`.
+Based on worldsmith by worldsmithh. Licence: GPL-3.0-or-later ([`LICENSE`](LICENSE)), with the attribution
+term in [`NOTICE.md`](NOTICE.md).

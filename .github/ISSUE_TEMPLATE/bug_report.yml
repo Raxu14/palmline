@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in the menu does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Palmline version
+      placeholder: v0.1.0
+  - type: input
+    id: launcher
+    attributes:
+      label: Launcher and version
+      placeholder: larp v1.1.6
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last lines of palmline.log (in %LOCALAPPDATA%\palmline\). Do not paste anything from the game's files.
+      render: text
