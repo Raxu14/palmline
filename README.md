@@ -167,3 +167,6 @@ nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
 
 Based on worldsmith by worldsmithh. Licence: GPL-3.0-or-later ([`LICENSE`](LICENSE)), with the attribution
 term in [`NOTICE.md`](NOTICE.md).
+
+Some of the game function ids come from the NativeDB of [ScriptHook VI](https://github.com/modpapi/scripthook-vi),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Palmline uses a few of them as they are.
