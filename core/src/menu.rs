@@ -57,6 +57,7 @@ enum Key {
     Jump(i32),
     Tabs(i32),
     Fav,
+    Bind(usize),
 }
 
 static KEYS: Mutex<std::collections::VecDeque<Key>> = Mutex::new(std::collections::VecDeque::new());
@@ -82,6 +83,7 @@ fn key_of(vk: u16, typing: bool) -> Option<Key> {
         }
     }
     match vk {
+        0x31..=0x39 if crate::pressed(0x11) => Some(Key::Bind(usize::from(vk - 0x31))),
         0x46 => Some(Key::Fav),
         0x09 => Some(Key::Tab),
         0x21 => Some(Key::Jump(-10)),
@@ -270,7 +272,7 @@ const SECTIONS: [(&str, &str, &[usize]); 26] = [
     ("Money", "Cash, bank, wallet & bank status, no wallet limit, empty the bank", &[85, 13, TOGGLE + 30, 35, 86]),
     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
-    ("Favorites", "F on any row adds it here or takes it off", &[]),
+    ("Favorites", "F on any row adds it here or takes it off; Ctrl + 1-9 on a row gives it a key", &[]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -1296,7 +1298,7 @@ fn prompt() -> Option<(&'static str, Option<usize>, usize)> {
     p.map(|(text, s, a, _)| (text, s, a))
 }
 
-/// The item number F remembers a row by: an action, or SUB + page.
+/// The item number F and Ctrl + 1-9 remember a row by: an action, or SUB + page.
 fn item_id(r: &Row) -> Option<usize> {
     match r {
         Row::Action(i) => Some(*i),
@@ -1305,13 +1307,17 @@ fn item_id(r: &Row) -> Option<usize> {
     }
 }
 
-/// F on a row: favourite it, or take it off again. Says what happened.
+/// F or Ctrl + 1-9 on a row: favourite it, or give it a key. Says what happened.
 fn mark_row(id: usize, k: Key) -> String {
     let name = if id >= SUB { tr(SECTIONS[id - SUB].0).to_string() } else { tr(row_name(id)).to_string() };
     match k {
         Key::Fav => {
             let on = crate::favs::flip(&mut crate::favs::FAVS.lock().unwrap(), id);
             format!("{name}: {}", if on { tr("added to Favorites") } else { tr("taken off Favorites") })
+        }
+        Key::Bind(n) => {
+            let on = crate::favs::bind(&mut crate::favs::BINDS.lock().unwrap(), n, id);
+            if on { format!("Ctrl+{}: {name}", n + 1) } else { format!("Ctrl+{}: {}", n + 1, tr("free")) }
         }
         _ => String::new(),
     }
@@ -1373,6 +1379,19 @@ pub fn tick(g: &Game) {
             *TOAST_CLOSED.lock().unwrap() = Some((s, std::time::Instant::now()));
         }
     }
+    if !TYPING.load(Ordering::Relaxed) {
+        static BOUND: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+        let ctrl = crate::pressed(0x11);
+        let now: u16 = if ctrl { (0..crate::favs::BIND_KEYS).filter(|&k| crate::pressed(0x31 + k as u16)).fold(0, |b, k| b | 1 << k) } else { 0 };
+        let fresh = now & !BOUND.swap(now, Ordering::Relaxed);
+        let open = MENU.lock().unwrap().open;
+        if !open && let Some(k) = (0..crate::favs::BIND_KEYS).find(|&k| fresh >> k & 1 == 1) && let Some(i) = crate::favs::BINDS.lock().unwrap()[k] {
+            let s = if i >= SUB { tr(SECTIONS[i - SUB].0).to_string() } else { run_action(g, i) };
+            log!("menu: Ctrl+{}: {s}", k + 1);
+            MENU.lock().unwrap().status = s.clone();
+            *TOAST_CLOSED.lock().unwrap() = Some((s, std::time::Instant::now()));
+        }
+    }
     {
         let mut m = MENU.lock().unwrap();
         let mut edge: Vec<bool> = (0..6).map(|k| now[k] && !m.keys[k]).collect();
@@ -1412,7 +1431,7 @@ pub fn tick(g: &Game) {
             if edge[2] { m.sel[level] = (m.sel[level] + 1) % n }
             if let Some(Key::Jump(d)) = press { m.sel[level] = jump(m.sel[level], n, d) }
             if press == Some(Key::Tab) { start_search(&mut m) }
-            if let Some(k @ Key::Fav) = press
+            if let Some(k @ (Key::Fav | Key::Bind(_))) = press
                 && let Some(id) = m.rows.get(m.sel[level]).and_then(item_id)
             {
                 m.status = mark_row(id, k);
