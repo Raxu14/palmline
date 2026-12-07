@@ -219,6 +219,47 @@ fn create(g: &Game, model: u64, at: [f32; 3], heading: f32, setup: fn([u64; 2], 
     Some((ped, thread))
 }
 
+/// From the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const SET_PED_INTO_VEHICLE: u64 = 0x61E3_F9C2_08A4_F29D;
+const TASK_VEHICLE_DRIVE_TO_DESTINATION: u64 = 0xEBCA_BA7C_80DB_E5F2;
+const TAXI_SPEED: f32 = 25.0;
+const TAXI_STYLE: u64 = 0x0000_0187;
+
+/// The seats a taxi ride uses: the driver's and the one beside it.
+pub const DRIVER_SEAT: u64 = 0xffff_ffff;
+pub const PASSENGER_SEAT: u64 = 0;
+
+/// Taxi: the chosen person gets behind the wheel of the car you are in, you move over, and they drive you to the waypoint.
+pub fn taxi(g: &Game) -> String {
+    let Some([x, y]) = crate::spawn::waypoint(g) else { return "no waypoint set on the map".into() };
+    let Ok(me) = crate::game::player_ped(g) else { return "no player".into() };
+    let Some(p) = crate::game::world_position(me) else { return "no player".into() };
+    let (model, name) = match ped_model() {
+        Ok(m) => m,
+        Err(e) => return e,
+    };
+    let z = crate::spawn::ground_z(g, x, y, 1000.0).unwrap_or(0.0);
+    let to = crate::scriptthread::v3([x, y, z]);
+    let (xy, heading) = spot(p, 0);
+    let Some((ped, thread)) = create(g, model, [xy[0], xy[1], p[2] + 1.0], heading, |_, _| {}) else { return format!("could not make {name} here") };
+    let done = crate::scriptthread::call_in(thread, has_ped_task, std::time::Duration::from_secs(5), move || {
+        let me = native(PLAYER_PED_ID, &[])?;
+        let car = native(GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]).filter(|r| r[0] != 0)?;
+        native(SET_PED_INTO_VEHICLE, &[me[0], me[1], car[0], car[1], PASSENGER_SEAT]);
+        native(SET_PED_INTO_VEHICLE, &[ped[0], ped[1], car[0], car[1], DRIVER_SEAT]);
+        native(TASK_VEHICLE_DRIVE_TO_DESTINATION, &[ped[0], ped[1], car[0], car[1], to[0], to[1], f(TAXI_SPEED), TAXI_STYLE, 1, f(4.0), f(5.0), 0, 0]);
+        native(SET_PED_KEEP_TASK, &[ped[0], ped[1], 1]);
+        let_go(ped);
+        Some(())
+    })
+    .and_then(|(r, _)| r);
+    log!("people: taxi {name} {ped:x?} to {x:.0}, {y:.0}: {done:?}");
+    match done {
+        Some(()) => format!("{name} drives you to the waypoint"),
+        None => "get in a car first".into(),
+    }
+}
+
 pub fn spawn(g: &Game) -> String {
     let Ok(me) = crate::game::player_ped(g) else { return "no player".into() };
     let Some(p) = crate::game::world_position(me) else { return "no player".into() };
