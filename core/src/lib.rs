@@ -39,6 +39,7 @@ mod outfit;
 mod padmenu;
 mod perf;
 mod presets;
+mod profiles;
 mod people;
 mod player;
 mod positions;

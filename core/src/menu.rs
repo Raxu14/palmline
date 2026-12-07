@@ -246,7 +246,7 @@ const TOP: usize = 13;
 
 const FAVORITES: usize = 25;
 
-const SECTIONS: [(&str, &str, &[usize]); 26] = [
+const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Quick", "One key turns a set of options on or off", &[SUB + FAVORITES, 94, 95, 96, 97]),
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 13, 28, TOGGLE + 3, TOGGLE + 32, TOGGLE + 38, TOGGLE + 1, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, TOGGLE + 24]),
@@ -259,7 +259,7 @@ const SECTIONS: [(&str, &str, &[usize]); 26] = [
     ("Money & Jason & Lucia", "Money; relationship status; Jason's and Lucia's criminal profile", &[SUB + 22, 50, 65, 79]),
     ("Story", "Skip checkpoint, auto-skip on fail, skip cutscenes", &[62, TOGGLE + 28, TOGGLE + 27]),
     ("Camera & GUI", "First person, free camera, hide HUD, see-through me, no black bars, vignette off or a colour", &[TOGGLE + 29, TOGGLE + 35, TOGGLE + 36, TOGGLE + 33, TOGGLE + 42, TOGGLE + 43, TOGGLE + 47]),
-    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[42, MENU_COLOUR, MENU_SIZE, 98, SUB + 23, 80, 91]),
+    ("Menu", "Menu position, language, keys, reset everything, unload Palmline", &[SUB + 26, 42, MENU_COLOUR, MENU_SIZE, 98, SUB + 23, 80, 91]),
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
@@ -273,6 +273,7 @@ const SECTIONS: [(&str, &str, &[usize]); 26] = [
     ("Keys", "Rebind the menu keys", &[92, 93, 99]),
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
     ("Favorites", "F on any row adds it here or takes it off; Ctrl + 1-9 on a row gives it a key", &[]),
+    ("Profiles", "Three saved sets of switches: save what is on, load it back in one go", &[PROFILE_0, PROFILE_0 + 1, PROFILE_2]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -336,8 +337,11 @@ const EXTRA: usize = 300;
 const STOP_CAR: usize = EXTRA;
 const MENU_COLOUR: usize = EXTRA + 1;
 const MENU_SIZE: usize = EXTRA + 2;
-const MORE: [&str; 3] = ["Stop the car", "Menu colour", "Menu size"];
-const MORE_HELP: [&str; 3] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)"];
+const PROFILE_0: usize = EXTRA + 3;
+const PROFILE_2: usize = PROFILE_0 + crate::profiles::COUNT - 1;
+const MORE: [&str; 6] = ["Stop the car", "Menu colour", "Menu size", "Profile", "Profile", "Profile"];
+const PROFILE_HELP: &str = "Enter: switch everything to this profile (empty: save what is on now); Right: save over it";
+const MORE_HELP: [&str; 6] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)", PROFILE_HELP, PROFILE_HELP, PROFILE_HELP];
 
 /// Steps a menu look setting (colour or size) by one and says what it is now.
 fn step_look(i: usize, fwd: bool) -> String {
@@ -606,6 +610,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             t @ (105 | 106) => crate::toggles::level_label(t - 105),
             143 => crate::toggles::vignette_label(),
             k @ (MENU_COLOUR | MENU_SIZE) => look_label(k),
+            k @ PROFILE_0..=PROFILE_2 => crate::profiles::label(k - PROFILE_0),
             k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -755,6 +760,7 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         97 => format!("{} + 1 / 2 / 3", key_name(KEY_ACT.load(Ordering::Relaxed))),
         t if t == TOGGLE + crate::toggles::CRUISE && !crate::toggles::is_on(crate::toggles::CRUISE) && !crate::toggles::in_vehicle() => "get in a car and drive first".into(),
         k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, true),
+        k @ PROFILE_0..=PROFILE_2 => crate::profiles::activate(g, k - PROFILE_0, false),
         STOP_CAR if !crate::toggles::in_vehicle() => "get in a car first".into(),
         STOP_CAR => {
             crate::toggles::once(crate::toggles::STOP);
@@ -1669,6 +1675,10 @@ fn activate(g: &Game, m: &mut Menu, row: Row, right: bool) -> Option<Box<dyn FnO
                 m.sel.pop();
                 rebuild(m);
             }
+        }
+        Row::Action(i @ PROFILE_0..=PROFILE_2) => {
+            let g = *g;
+            job = Some(Box::new(move || crate::profiles::activate(&g, i - PROFILE_0, right)));
         }
         Row::Action(54) if right => job = Some(Box::new(crate::people::cycle_near)),
         Row::Action(i) if FLY_KEYS.iter().any(|f| f.0 == i) && !crate::toggles::is_on(i - TOGGLE) => {
@@ -2865,6 +2875,9 @@ mod tests {
         }
         let m = MENU.lock().unwrap();
         assert_eq!(row_label(&m, &Row::Action(STOP_CAR)), "Stop the car");
+        assert_eq!(row_label(&m, &Row::Action(PROFILE_2)), "Profile 3: empty");
+        let k = SECTIONS.iter().position(|s| s.0 == "Profiles").unwrap();
+        assert_eq!(SECTIONS[chain(k)[0]].0, "Menu", "Profiles sits in the Menu tab");
     }
 
     #[test]
