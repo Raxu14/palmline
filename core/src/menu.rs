@@ -257,7 +257,7 @@ const SECTIONS: [(&str, &str, &[usize]); 25] = [
     ("Damage proofs", "Bullets, fire, blasts, staggers, falls", &[TOGGLE + 19, TOGGLE + 20, TOGGLE + 4, TOGGLE + 18, TOGGLE + 2]),
     ("Bullets", "Fire bullets, explosive bullets", &[TOGGLE + 37, TOGGLE + 10]),
     ("My vehicles", "Your own cars: bring, claim, call, copy, remove, tracker, autopilot", &[71, 22, 34, 20, 21, 32, 72]),
-    ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
+    ("Vehicle tuning", "Repair, flip, max out, boost, refuel, fuel, invincible, auto-repair, nitrous", &[30, 36, 33, 37, STOP_CAR, 38, TOGGLE + 21, TOGGLE + 11, TOGGLE + 12, TOGGLE + 7]),
     ("Vehicle looks", "Clean or filthy, random looks, paint, finish, unique looks, variants, dirt colour", &[TOGGLE + 13, 39, 19, 14, 15, 18, 16, 17, 12]),
     ("Controls", "Engine, lights, doors, hazard lights, speedometer", &[67, 68, 69, 70, TOGGLE + 31]),
     ("Playable characters", "Play as Vicki, Mandy, or back to yourself", &[81, 82, 78]),
@@ -323,6 +323,12 @@ const ROOT: [&str; 100] = [
     "Drive", "Chaos", "Calm", "Preset keys",
     "Language", "First person on controller",
 ];
+
+/// Rows added after ROOT filled up to TOGGLE: action `EXTRA + k` is `MORE[k]`.
+const EXTRA: usize = 300;
+const STOP_CAR: usize = EXTRA;
+const MORE: [&str; 1] = ["Stop the car"];
+const MORE_HELP: [&str; 1] = ["The car you are in stops dead"];
 
 const QUICK_PICKS: [(&str, u64); 11] = [
     ("Mandy", 0x9546_0bfd_b390_7738),
@@ -576,6 +582,7 @@ fn row_label(m: &Menu, r: &Row) -> String {
             }
             t @ (105 | 106) => crate::toggles::level_label(t - 105),
             143 => crate::toggles::vignette_label(),
+            k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
             41 => format!("{}: {}", tr(ROOT[41]), tr(crate::toggles::WEATHERS[crate::toggles::WEATHER.load(Ordering::Relaxed) as usize % crate::toggles::WEATHERS.len()].0)),
@@ -722,6 +729,11 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         t if t == TOGGLE + crate::toggles::JETPACK && !crate::toggles::is_on(crate::toggles::JETPACK) && crate::toggles::in_vehicle() => "get out of the car first".into(),
         94..=96 => apply_preset(g, i - 94),
         97 => format!("{} + 1 / 2 / 3", key_name(KEY_ACT.load(Ordering::Relaxed))),
+        STOP_CAR if !crate::toggles::in_vehicle() => "get in a car first".into(),
+        STOP_CAR => {
+            crate::toggles::once(crate::toggles::STOP);
+            "stopped".into()
+        }
         k @ TOGGLE.. => format!("{} {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::toggle(k - TOGGLE) { tr("on") } else { tr("off") }),
         40 => match crate::spawn::nearest_vehicle(g, 3.0) {
             Some(v) => {
@@ -1159,7 +1171,7 @@ fn applies(i: usize, h: &Here) -> bool {
         30 => h.car && h.damaged,
         36 => h.car && h.flipped,
         37 | 38 | 39 | 40 | 12 | 14..=19 | 33 | 121 => h.car,
-        67..=70 | 72 => h.inside,
+        67..=70 | 72 | STOP_CAR => h.inside,
         23 => h.wanted,
         29 => h.hurt,
         9 => true,
@@ -1609,6 +1621,7 @@ fn help_en(m: &Menu, r: &Row) -> &'static str {
         Row::Section(k) => SECTIONS[*k].1,
         Row::Action(i) => match *i {
             143 => "Left / Right: the game's own, off, or a black, red, pink, cyan or orange edge (saved)",
+            k @ EXTRA.. => MORE_HELP.get(k - EXTRA).copied().unwrap_or(""),
             t @ TOGGLE.. => ["The clip never runs dry", "Never fall over", "Falls do not hurt", "Focus meter always full", "Explosions do not hurt you", "People walking around: Left / Right", "Moving cars: Left / Right; parked cars stay", "Nitrous never runs out", "Retired", "The police leave you alone", "Bullets explode", "The car you drive takes no damage", "Repairs the car you drive every second", "Keeps the car you drive spotless", "Everything moves in slow motion", "The clock stops", "Health comes back quickly", "Nobody reacts to you", "Hits, bumps and blasts do not knock you over", "Bullets do not hurt you", "Fire does not hurt you", "The tank of the car you drive stays full", "Clear sky, held", "Fly through anything: WASD, Space up, Ctrl down, Shift faster", "Weapons out where the game holsters them", "Retired: Reputation > Relationship status", "Keeps the suspect stars you have now", "Holds skip while a cutscene plays", "Presses Skip on the mission failed screen (offered from the third fail)", "First-person camera, on foot and in cars", "Cash on hand has no $20,000 cap", "Your speed in km/h and mph while you drive (menu closed)", "Sprint up to half again as fast", "You turn half see-through", "Drivers around you drive fast and hard", "Fly the camera: mouse turns, WASD, Space up, Ctrl down, Shift faster", "No HUD on screen", "Bullets set people on fire (the game's own cheat)", "Your punches and kicks send people flying", "Real flight: WASD along the camera, Space up, Ctrl down, Shift faster; no key hovers", "People within 40 m arm up and fight each other; off calms them", "Story characters around you can be killed (missions may break); off protects them again"].get(t - TOGGLE).copied().unwrap_or(""),
             2 => "Pick any vehicle by name",
             10 => "Sit in the vehicle you spawned last",
@@ -2676,6 +2689,16 @@ mod tests {
     }
 
     #[test]
+    fn extra_rows_are_on_a_page_with_help() {
+        for k in 0..MORE.len() {
+            assert!(SECTIONS.iter().any(|s| s.2.contains(&(EXTRA + k))), "{} is on no page", MORE[k]);
+            assert!(!MORE_HELP[k].is_empty(), "{} has no help", MORE[k]);
+        }
+        let m = MENU.lock().unwrap();
+        assert_eq!(row_label(&m, &Row::Action(STOP_CAR)), "Stop the car");
+    }
+
+    #[test]
     fn body_is_gone_and_clothes_are_back() {
         assert!(SECTIONS.iter().all(|s| s.0 != "Body"), "Palmline has no body page");
         let all: Vec<usize> = SECTIONS.iter().flat_map(|x| x.2.iter().copied()).collect();
@@ -2722,13 +2745,14 @@ mod tests {
         v.extend(TAB_NAMES);
         v.extend(ROOT.iter().copied().filter(|r| !["Jason", "Lucia"].contains(r)));
         v.extend(toggles::NAMES);
+        v.extend(MORE);
         v.extend(VEHICLE_CLASSES.iter().map(|c| c.1).chain(["Other", "D-pad down"]));
         v.extend(VAR_GROUPS.iter().chain(&CORNERS).chain(&people::NEAR_ACTIONS));
         v.extend(TIMES.iter().map(|t| t.1).chain(DIRTS.iter().map(|d| d.0)).chain(FLY_KEYS.iter().map(|f| f.1)));
         v.extend(toggles::WEATHERS.iter().map(|w| w.0).chain(toggles::VIGNETTES.iter().map(|w| w.0)).chain(toggles::FLY.iter().map(|w| w.0)).chain(esp::MODES.iter().map(|m| m.0)));
         {
             let m = MENU.lock().unwrap();
-            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).map(Row::Action));
+            let rows = (0..SECTIONS.len()).map(Row::Section).chain((0..TOGGLE + toggles::NAMES.len()).chain(EXTRA..EXTRA + MORE.len()).map(Row::Action));
             for r in rows.chain([Row::Search, Row::Slot(0), Row::Saved(0), Row::Pick(0, 0), Row::Pick(0, 1)]) {
                 v.push(help_en(&m, &r));
             }

@@ -205,6 +205,7 @@ pub const FLIP: u32 = 1;
 pub const BOOST: u32 = 2;
 pub const REFUEL: u32 = 4;
 pub const FILTHY: u32 = 8;
+pub const STOP: u32 = 16;
 static ONCE: AtomicU32 = AtomicU32::new(0);
 
 pub fn in_vehicle() -> bool {
@@ -725,6 +726,10 @@ pub fn tick() {
         }
         if once & REFUEL != 0 {
             ent(SET_PETROL_LEVEL_FRACTION, v, &[f(1.0)]);
+        }
+        if once & STOP != 0 {
+            ent(SET_VEHICLE_FORWARD_SPEED, v, &[f(0.0), 0]);
+            ent(SET_ENTITY_VELOCITY, v, &crate::scriptthread::v3([0.0; 3]));
         }
     }
     if on >> NOCLIP & 1 == 1 {
