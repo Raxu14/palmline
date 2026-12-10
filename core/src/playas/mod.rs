@@ -16,7 +16,7 @@ pub mod settings;
 pub mod wears;
 
 use crate::locate::Game;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -62,7 +62,7 @@ pub fn wanted() -> bool {
 
 static PLACED: AtomicBool = AtomicBool::new(false);
 static GAVE_UP: AtomicBool = AtomicBool::new(false);
-static STEADY: AtomicU32 = AtomicU32::new(0);
+static READY_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 static LAST: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Whether the hooks are in (for the menu).
@@ -70,8 +70,10 @@ pub fn active() -> bool {
     PLACED.load(Relaxed)
 }
 
-/// Palmline's worker, every 50 ms: four times a second the hooks' places are checked until they
-/// are placed; once a second the settings file is read again and lent records are given back.
+/// Palmline's worker, every 50 ms, and its start-up wait (once a second, before the first session,
+/// as the mod's own DLL did): the hooks go in once a character is chosen and their places have
+/// looked right for three seconds; once a second the settings file is read again and lent
+/// records are given back.
 pub fn tick(g: &Game) {
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if last.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
@@ -90,13 +92,14 @@ pub fn tick(g: &Game) {
         if GAVE_UP.load(Relaxed) || !wanted() {
             return;
         }
-        let steady = if wears::code_ready(base) {
-            STEADY.fetch_add(1, Relaxed) + 1
-        } else {
-            STEADY.store(0, Relaxed);
-            0
-        };
-        if steady >= 12 {
+        let mut since = READY_SINCE.lock().unwrap_or_else(|e| e.into_inner());
+        if !wears::code_ready(base) {
+            *since = None;
+            return;
+        }
+        let steady = since.get_or_insert_with(Instant::now).elapsed() >= Duration::from_secs(3);
+        drop(since);
+        if steady {
             match wears::install(base) {
                 Ok(()) => PLACED.store(true, Relaxed),
                 Err(e) => {

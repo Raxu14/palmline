@@ -26,6 +26,9 @@ fn who(lead: usize) -> String {
     if settings::other_kind(lead, i) {
         s = format!("{s} ({})", tr("experimental"));
     }
+    if i != 0 && !wears::in_session() {
+        s = format!("{s} ({})", tr("after a save and load"));
+    }
     if i != 0 && wears::status(lead) == wears::NOT_FOUND {
         s = format!("{s} ({})", tr("cannot be worn"));
     }
