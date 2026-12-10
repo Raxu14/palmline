@@ -42,6 +42,7 @@ mod perf;
 mod presets;
 mod profiles;
 mod people;
+mod playas;
 mod player;
 mod positions;
 mod props;
@@ -114,6 +115,7 @@ pub extern "C" fn ws_stop() {
     outfit::release_kits();
     scriptthread::remove();
     gamethread::remove();
+    playas::stop();
     vmhook::remove();
 }
 
@@ -156,6 +158,7 @@ fn run() {
             toggles::run_tick(&g);
             toggles::rainbow_tick(&g);
             aim::worker_tick();
+            playas::tick(&g);
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
