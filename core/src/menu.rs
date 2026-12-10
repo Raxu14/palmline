@@ -711,7 +711,8 @@ pub(crate) fn spawn_entry(g: &Game, kind: Kind, name: &str, hash: u64, size: f32
         if let Some(v) = crate::spawn::spawn_vehicle_real(g, model, at, dir) {
             crate::nap(std::time::Duration::from_millis(1500));
             crate::spawn::vehicle_to_world(g, v, at, dir);
-            return format!("spawned {name} (drivable)");
+            let note = crate::spawn::clean_spawned(g, v);
+            return format!("spawned {name} (drivable; {note})");
         }
     }
     let dir = if kind == Kind::Vehicle { [-f[1], f[0]] } else { [-f[0], -f[1]] };
@@ -2725,6 +2726,12 @@ pub fn remove() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clean_note_says_what_was_done() {
+        assert_eq!(crate::spawn::clean_note(0, true), "no tracker, alarm off");
+        assert_eq!(crate::spawn::clean_note(2, false), "2 tracker(s) removed, alarm left as it was");
+    }
+
     use super::*;
 
     #[test]

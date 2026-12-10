@@ -1592,6 +1592,25 @@ pub fn has_item_here(g: &Game, veh: u64, item: u32) -> bool {
 
 pub const ADVANCED_TRACKER: u32 = 0xbcd8_a25f;
 
+/// SET_VEHICLE_ALARM, from the NativeDB of ScriptHook VI (CC BY 4.0), see README.
+const SET_VEHICLE_ALARM: u64 = 0xAF1B_44AD_E11A_2AB3;
+
+/// What a freshly spawned car is cleaned of, for the spawn message.
+pub fn clean_note(trackers: usize, alarm_off: bool) -> String {
+    let t = if trackers == 0 { "no tracker".to_string() } else { format!("{trackers} tracker(s) removed") };
+    format!("{t}, alarm {}", if alarm_off { "off" } else { "left as it was" })
+}
+
+/// A car you spawn is yours to drive: its tracker comes out and its alarm goes off.
+/// The idea comes from a fork of Palmline by abimaelfrancot.
+pub fn clean_spawned(g: &Game, veh: u64) -> String {
+    let trackers = clear_slot(g, veh, TRACKER_SLOT);
+    let alarm_off = crate::scriptthread::entity_cmd(g.base, veh, SET_VEHICLE_ALARM, &[0]).is_some();
+    let note = clean_note(trackers, alarm_off);
+    log!("spawned car {veh:#x}: {note}");
+    note
+}
+
 pub fn clear_slot(g: &Game, veh: u64, slot: u32) -> usize {
     let slots = item_slots(g);
     let g = *g;
