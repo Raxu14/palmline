@@ -170,8 +170,3 @@ term in [`NOTICE.md`](NOTICE.md).
 
 Some of the game function ids come from the NativeDB of [ScriptHook VI](https://github.com/modpapi/scripthook-vi),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Palmline uses a few of them as they are.
-
-The **Play as** section (Character tab) is the [Protagonist Swap Mod](https://github.com/Sweet-Victory/protagonist-swap-mod)
-by **Sweet-Victory** (alpha 2.1, GPL-3.0-or-later), ported into Palmline: its hooks are ported from Darner's
-`callhook` by TrustNo1 and Darner's contributors. Its list of story characters is the data file `story-characters.tsv`,
-built outside this repository from the `peds` list of Menyoo DX12's names.json (MIT), as that mod does.

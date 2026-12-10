@@ -246,12 +246,12 @@ const TOP: usize = 13;
 
 const FAVORITES: usize = 25;
 
-const SECTIONS: [(&str, &str, &[usize]); 28] = [
+const SECTIONS: [(&str, &str, &[usize]); 27] = [
     ("Quick", "One key turns a set of options on or off", &[SUB + FAVORITES, 94, 95, 96, 97]),
     ("Player", "Invincible, damage proofs, stamina, focus, fast run, strength, no ragdoll, noclip, fly, heal, armor", &[26, SUB + 13, 28, TOGGLE + 3, TOGGLE + 32, TOGGLE + 50, TOGGLE + 51, TOGGLE + 38, TOGGLE + 1, TOGGLE + 23, TOGGLE + 39, 43, 29, 51, TOGGLE + 16]),
     ("Weapons", "Give all weapons, infinite ammo, no reload, bullets, weapons anywhere", &[49, 27, TOGGLE, SUB + 14, AIM_ROW, TOGGLE + 53, TOGGLE + 24]),
     ("Vehicles", "My vehicles, tuning, looks, controls; spawn, bring, lock, remove", &[SUB + 15, SUB + 16, SUB + 17, SUB + 18, 2, 10, 3, 40, 4, 11]),
-    ("Character", "Switch character, play as someone else, your clothes", &[76, 77, SUB + 19, SUB + 27, SUB + 24]),
+    ("Character", "Switch character, play as someone else, your clothes", &[76, 77, SUB + 19, SUB + 24]),
     ("People", "Spawn people and enemies, copy someone, saved people, bodyguards, nearby", &[64, 45, 46, 44, 88, 89, 63, 47, 66, TOGGLE + 54, 48, 61, 54]),
     ("World", "ESP, weather, time, slow motion, traffic and people, riot, anyone can die, spawn props", &[55, 56, 41, TOGGLE + 22, 31, TOGGLE + 46, TOGGLE + 15, TOGGLE + 14, SLOW_ROW, SUB + 20, SUB + 21, TOGGLE + 40, TOGGLE + 41]),
     ("Police", "Wanted level, heat, suspect stars", &[23, 24, 87, 25, TOGGLE + 9, TOGGLE + 17, 52, TOGGLE + 26]),
@@ -274,7 +274,6 @@ const SECTIONS: [(&str, &str, &[usize]); 28] = [
     ("Clothes", "Take off / put back; outfit next, remove piece, put piece back", &[60, 90, 57, 58, 59]),
     ("Favorites", "F on any row adds it here or takes it off; Ctrl + 1-9 on a row gives it a key", &[]),
     ("Profiles", "Three saved sets of switches: save what is on, load it back in one go", &[PROFILE_0, PROFILE_0 + 1, PROFILE_2]),
-    ("Play as", "Lucia or Jason plays as any story character: the Protagonist Swap Mod by Sweet-Victory", &[PLAY_AS, PLAY_AS + 1, PLAY_AS + 2, PLAY_AS + 3, PLAY_AS + 4, PLAY_AS + 5, PLAY_AS + 6, PLAY_AS + 7, PLAY_AS + 8, PLAY_AS + 9, PLAY_AS + 10, PLAY_LAST]),
 ];
 
 fn parent(k: usize) -> Option<usize> {
@@ -344,11 +343,9 @@ const SLOW_ROW: usize = EXTRA + 6;
 const LAUNCH_CAR: usize = EXTRA + 7;
 const AIM_ROW: usize = EXTRA + 8;
 const TAXI: usize = EXTRA + 9;
-const PLAY_AS: usize = EXTRA + 10;
-const PLAY_LAST: usize = PLAY_AS + crate::leads::ROWS - 1;
-const MORE: [&str; 22] = ["Stop the car", "Menu colour", "Menu size", "Profile", "Profile", "Profile", "Slow motion speed", "Launch the car", "Aim action", "Taxi to the waypoint", "Play as someone else", "Lucia plays as", "Lucia's outfit", "Lucia: the game's wardrobe", "Lucia's body", "Lucia's moves", "Jason plays as", "Jason's outfit", "Jason: the game's wardrobe", "Jason's body", "Jason's moves", "Swap places"];
+const MORE: [&str; 10] = ["Stop the car", "Menu colour", "Menu size", "Profile", "Profile", "Profile", "Slow motion speed", "Launch the car", "Aim action", "Taxi to the waypoint"];
 const PROFILE_HELP: &str = "Enter: switch everything to this profile (empty: save what is on now); Right: save over it";
-const MORE_HELP: [&str; 22] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)", PROFILE_HELP, PROFILE_HELP, PROFILE_HELP, "How slow Slow motion goes: Left / Right (saved)", "The car you are in flies up and forward", "Left / Right: what a shot does to whoever or whatever you aim at (story characters are spared)", "Sit in a car: the person picked in People takes the wheel and drives you to the map waypoint", "On: Lucia and Jason play as the characters picked below; off: both as the game has them", "Left / Right: who Lucia plays as, from every story character (the first is herself)", "Left / Right: which of that character's outfits Lucia wears (the game's wardrobe goes off)", "On: the game's wardrobe, barber and shops dress Lucia; off: always the outfit above", "Own: Lucia keeps her skeleton and wears the look; theirs: the character's own body and height (after a save and load)", "Left / Right: with their own body, whose fighting moves Lucia has (after a save and load)", "Left / Right: who Jason plays as, from every story character (the first is himself)", "Left / Right: which of that character's outfits Jason wears (the game's wardrobe goes off)", "On: the game's wardrobe, barber and shops dress Jason; off: always the outfit above", "Own: Jason keeps his skeleton and wears the look; theirs: the character's own body and height (after a save and load)", "Left / Right: with their own body, whose fighting moves Jason has (after a save and load)", "On: the character a lead plays as is shown as that lead in scenes, so nobody is there twice"];
+const MORE_HELP: [&str; 10] = ["The car you are in stops dead", "Colours of this menu: Left / Right (saved)", "Size of this menu: Left / Right (saved)", PROFILE_HELP, PROFILE_HELP, PROFILE_HELP, "How slow Slow motion goes: Left / Right (saved)", "The car you are in flies up and forward", "Left / Right: what a shot does to whoever or whatever you aim at (story characters are spared)", "Sit in a car: the person picked in People takes the wheel and drives you to the map waypoint"];
 
 /// Steps a menu look setting (colour or size) by one and says what it is now.
 fn step_look(i: usize, fwd: bool) -> String {
@@ -620,7 +617,6 @@ fn row_label(m: &Menu, r: &Row) -> String {
             k @ PROFILE_0..=PROFILE_2 => crate::profiles::label(k - PROFILE_0),
             SLOW_ROW => crate::toggles::slow_label(),
             AIM_ROW => crate::aim::label(),
-            k @ PLAY_AS..=PLAY_LAST => crate::leads::label(k - PLAY_AS),
             k @ EXTRA.. => tr(MORE.get(k - EXTRA).copied().unwrap_or("")).to_string(),
             k @ TOGGLE.. => format!("{}: {}", tr(crate::toggles::NAMES[k - TOGGLE]), if crate::toggles::is_on(k - TOGGLE) { "on" } else { "off" }),
             40 => if HERE.lock().unwrap().locked { tr("Unlock car") } else { tr("Lock car") }.into(),
@@ -773,7 +769,6 @@ pub(crate) fn run_action(g: &Game, i: usize) -> String {
         k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, true),
         SLOW_ROW => crate::toggles::step_slow(true),
         AIM_ROW => crate::aim::step(true),
-        k @ PLAY_AS..=PLAY_LAST => crate::leads::step(k - PLAY_AS, true),
         k @ PROFILE_0..=PROFILE_2 => crate::profiles::activate(g, k - PROFILE_0, false),
         TAXI if !crate::toggles::in_vehicle() => "get in a car first".into(),
         TAXI => crate::people::taxi(g),
@@ -1107,7 +1102,6 @@ fn slider(i: usize) -> Option<(Option<usize>, usize)> {
         MENU_SIZE => at(SIZE.load(Ordering::Relaxed), SIZES.len()),
         SLOW_ROW => at(toggles::SLOW_SPEED.load(Ordering::Relaxed) as usize, toggles::SLOW_SPEEDS.len()),
         AIM_ROW => at(crate::aim::ACTION.load(Ordering::Relaxed), crate::aim::ACTIONS.len()),
-        k @ PLAY_AS..=PLAY_LAST => crate::leads::slider(k - PLAY_AS).and_then(|(v, n)| at(v, n.max(1))),
         98 => Some((Some(crate::lang::slider().0), crate::lang::slider().1)),
         99 => at(crate::hotkey::pad_choice(), crate::hotkey::PAD_CHOICES.len()),
         52 => at(HERE.lock().unwrap().crime, 7),
@@ -1137,7 +1131,6 @@ fn slide_back(g: &Game, i: usize) -> String {
         k @ (MENU_COLOUR | MENU_SIZE) => step_look(k, false),
         SLOW_ROW => crate::toggles::step_slow(false),
         AIM_ROW => crate::aim::step(false),
-        k @ PLAY_AS..=PLAY_LAST => crate::leads::step(k - PLAY_AS, false),
         98 => crate::lang::step(false),
         99 => format!("{}: {}", tr(ROOT[99]), crate::hotkey::step_pad(false)),
         52 => crate::wanted::prev_crime_tier(),

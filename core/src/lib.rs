@@ -30,7 +30,6 @@ mod scriptthread;
 mod settings;
 mod scriptspawn;
 mod lang;
-mod leads;
 mod locate;
 mod log;
 mod mem;
@@ -43,7 +42,6 @@ mod perf;
 mod presets;
 mod profiles;
 mod people;
-mod playas;
 mod player;
 mod positions;
 mod props;
@@ -116,7 +114,6 @@ pub extern "C" fn ws_stop() {
     outfit::release_kits();
     scriptthread::remove();
     gamethread::remove();
-    playas::stop();
     vmhook::remove();
 }
 
@@ -138,7 +135,6 @@ fn run() {
     esp::install(&g);
     let mut steady = 0;
     while steady < 10 {
-        guard("play as", || playas::tick(&g));
         steady = if game::player_ped(&g).ok().and_then(game::world_position).is_some_and(|p| p[0] != 0.0) { steady + 1 } else { 0 };
         if !nap(Duration::from_secs(1)) {
             return;
@@ -160,7 +156,6 @@ fn run() {
             toggles::run_tick(&g);
             toggles::rainbow_tick(&g);
             aim::worker_tick();
-            playas::tick(&g);
             world::traffic_tick(&g);
             world::chaos_tick(&g);
             player::tick(&g);
