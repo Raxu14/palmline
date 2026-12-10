@@ -1,5 +1,5 @@
 // Protagonist Swap Mod by Sweet-Victory (GPL-3.0-or-later), https://github.com/Sweet-Victory/protagonist-swap-mod, ported into Palmline (based on worldsmith by worldsmithh): see NOTICE.md.
-// Palmline changes (GPL-3.0-or-later): paths into Palmline's module, its log, a `Busy` guard in every hooked routine, and `remove`.
+// Palmline changes (GPL-3.0-or-later): paths into Palmline's module, its log, a `Busy` guard in every hooked routine, `remove`, and the `SESSION` gate (nothing is done before a session starts under the hooks).
 //! "A lead wears": a lead (Lucia or Jason) stays who they are (model, animations, phone, story
 //! state) and is dressed in another character's look. Ported from the Vicky mod's
 //! `playermodel.rs` (alpha 3.2), the part the released mod uses, and widened from "Lucia wears
@@ -1164,6 +1164,9 @@ fn ready_early() {
 /// Entry of the routine that dresses a ped that exists: `rcx` the ped, `rdx` the appearance.
 unsafe extern "C" fn outfit_entered(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &mut *regs };
     if regs.rcx < 0x1_0000 {
         return;
@@ -1306,6 +1309,9 @@ static FOLLOWED: AtomicU64 = AtomicU64::new(0);
 
 unsafe extern "C" fn piece_added(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &mut *regs };
     let from = regs.ret.wrapping_sub(BASE.load(Relaxed) as u64);
     let piece = (mem::u32(regs.rcx as usize).unwrap_or(0), mem::u32(regs.rcx as usize + 4).unwrap_or(0));
@@ -1416,6 +1422,9 @@ fn state_items(entry: usize) -> Pieces {
 
 unsafe extern "C" fn state_finished(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &*regs };
     let handle = regs.rcx as u32;
     let c = composer();
@@ -1477,6 +1486,9 @@ static MERGES_SAID: AtomicU64 = AtomicU64::new(0);
 
 unsafe extern "C" fn states_merged(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &*regs };
     let count = mem::u32(regs.rdx as usize + 4).unwrap_or(0).min(8) as usize;
     let at = mem::u64(regs.rdx as usize + 8).unwrap_or(0) as usize;
@@ -1574,6 +1586,9 @@ pub fn fill_entered(ped: u64, state: u32, mode: u8) {
 /// mod draws (mode 0: the body's pieces, 1: the clothes, 2: both).
 unsafe extern "C" fn fill_left(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &*regs };
     // SAFETY: no arguments.
     let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
@@ -1746,6 +1761,9 @@ fn fit_states(new: u32, ret: u64, ids: &[u32], what: &str) {
 /// state goes onto which lead, written down (200 times a session at most).
 unsafe extern "C" fn state_put_on(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &*regs };
     if regs.rcx < 0x1_0000 {
         return;
@@ -1773,6 +1791,9 @@ unsafe extern "C" fn dress_called(regs: *mut Regs) {
     let _busy = hook::Busy::new();
     let regs = unsafe { &mut *regs };
     regs.rax = 0;
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     if regs.rcx < 0x1_0000 {
         return;
     }
@@ -2025,6 +2046,9 @@ fn own_moves(lead: &Lead, active: bool) {
 /// Entry of the routine that builds a ped dressed: `ecx` the model number, `rdx` the appearance.
 unsafe extern "C" fn build_entered(regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     let regs = unsafe { &mut *regs };
     ready_early();
     let number = (regs.rcx as u32 & NO_MODEL) as usize;
@@ -2065,6 +2089,9 @@ unsafe extern "C" fn create_entered(_regs: *mut Regs) {
     let _busy = hook::Busy::new();
     if IN_TICK.load(Relaxed) {
         return;
+    }
+    if !SESSION.swap(true, Relaxed) {
+        say(format_args!("the first session under the hooks starts: from now on the leads are dressed"));
     }
     // Research: the watch on add-a-piece writes its lines anew in each session.
     if let Ok(mut added) = ADDED.lock() {
@@ -2129,6 +2156,9 @@ unsafe extern "C" fn create_entered(_regs: *mut Regs) {
 /// lead's character or look, or of the mod on/off.
 unsafe extern "C" fn tick(_regs: *mut Regs) {
     let _busy = hook::Busy::new();
+    if !SESSION.load(Relaxed) {
+        return;
+    }
     if TICKS.fetch_add(1, Relaxed) == 0 {
         say(format_args!("the every-frame hook runs"));
     }
@@ -2596,6 +2626,17 @@ pub fn install(base: usize) -> Result<(), String> {
     *PLACED.lock().unwrap_or_else(|e| e.into_inner()) = patches;
     say(format_args!("{} hooks placed (dress, build, repeat filter, session, every frame; research: add-a-piece, the watch)", n));
     Ok(())
+}
+
+/// Palmline: whether a session (the player being made) has started since the hooks went in. The
+/// mod's own DLL is always in before the first session; Palmline may place the hooks while one
+/// runs (a character picked mid-game, or the core reloaded), and asking the game for a look's
+/// files then, with nothing of the session set up, stopped the game on an assert (2026-12-10).
+/// Until the next session (a save loaded) every hooked routine leaves the game alone.
+static SESSION: AtomicBool = AtomicBool::new(false);
+
+pub fn in_session() -> bool {
+    SESSION.load(Relaxed)
 }
 
 /// Palmline: the hooks placed, so that they can come off again.
