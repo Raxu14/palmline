@@ -30,6 +30,7 @@ mod scriptthread;
 mod settings;
 mod scriptspawn;
 mod lang;
+mod leads;
 mod locate;
 mod log;
 mod mem;
