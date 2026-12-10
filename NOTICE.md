@@ -31,3 +31,11 @@ Palmline is a modified version of worldsmith: **based on worldsmith by worldsmit
 file names, look, layout and set of options, and adds its own features. The original attribution
 above and the GPL-3.0-or-later licence apply to it unchanged. Files changed for Palmline say so in
 their second line.
+
+## Play as (Protagonist Swap Mod)
+
+The files in `core/src/playas/` (except `mod.rs`) are the **Protagonist Swap Mod by Sweet-Victory**
+(<https://github.com/Sweet-Victory/protagonist-swap-mod>, alpha 2.1, GPL-3.0-or-later), ported into
+Palmline. Its `hook.rs` is itself ported from Darner's `darner_loader::callhook` (GPL-3.0-or-later, by
+TrustNo1 and Darner's contributors). The first line of each of those files names its author; the second
+says what Palmline changed. The menu's "Play as" section names the mod and its author on screen.
