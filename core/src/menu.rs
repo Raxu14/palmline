@@ -1542,8 +1542,9 @@ pub fn tick(g: &Game) {
     }
     if let Some(job) = job {
         MENU.lock().unwrap().status = "working...".into();
+        let t = std::time::Instant::now();
         let s = job();
-        log!("menu: {s}");
+        log!("menu: {s} ({} ms)", t.elapsed().as_millis());
         MENU.lock().unwrap().status = s;
     }
     if MONEY_DIRTY.swap(false, Ordering::Relaxed) {
