@@ -1,19 +1,21 @@
 @echo off
-rem palmline installer: copies palmline.dll into the mods folder of every launcher it finds
+rem palmline installer: copies palmline.dll and palmline\palmline_core.dll into the mods folder of every launcher it finds
 rem (Darner in each place it keeps its home, VIctory and its forks incl. ReVictory, Larp), creating the
 rem mods folder when it is missing. Safe to run again to update. Settings live in one place for every
 rem launcher (%LOCALAPPDATA%\palmline). Nothing else on the PC is changed.
 setlocal enabledelayedexpansion
 title palmline installer
 set "DLL=%~dp0palmline.dll"
+set "CORE=%~dp0palmline\palmline_core.dll"
 echo.
 echo   ==============================
 echo     palmline installer
 echo   ==============================
 echo.
+if not exist "%CORE%" set "DLL=%~dp0missing"
 if not exist "%DLL%" (
-  echo   palmline.dll was not found next to this file.
-  echo   Download palmline.dll into the same folder as Install.cmd ^(your Downloads folder^), then run it again.
+  echo   palmline.dll or palmline\palmline_core.dll was not found next to this file.
+  echo   Unpack the whole release zip and run Install.cmd from that folder.
   echo.
   pause
   exit /b 1
@@ -51,8 +53,13 @@ if not exist "%~1\" exit /b 0
 set "H=%~1"
 set "N=%~2"
 if not exist "!H!\mods\" mkdir "!H!\mods" 2>nul
+if not exist "!H!\mods\palmline\" mkdir "!H!\mods\palmline" 2>nul
+copy /y "%CORE%" "!H!\mods\palmline\palmline_core.dll" >nul 2>nul
+if errorlevel 1 set "BAD=1"
 copy /y "%DLL%" "!H!\mods\palmline.dll" >nul 2>nul
-if errorlevel 1 (
+if errorlevel 1 set "BAD=1"
+if defined BAD (
+  set "BAD="
   echo   [^^!] Could not copy into !H!\mods ^(game still running?^)
   set /a FAIL+=1
 ) else (

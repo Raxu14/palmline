@@ -22,5 +22,7 @@ exit /b 0
 set "H=%~1"
 if not exist "!H!\mods\palmline.dll" exit /b 0
 del /f "!H!\mods\palmline.dll" >nul 2>nul
+del /f "!H!\mods\palmline\palmline_core.dll" >nul 2>nul
+rd "!H!\mods\palmline" >nul 2>nul
 if exist "!H!\mods\palmline.dll" (echo   [^^!] Could not remove !H!\mods\palmline.dll ^(game still running?^)) else (echo   [OK] Removed !H!\mods\palmline.dll& set /a FOUND+=1)
 exit /b 0
