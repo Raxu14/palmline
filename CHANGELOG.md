@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1 (2026-12-11)
+
+- **Spawn vehicles works without any list file:** when there is no `vehicles.txt`, the menu reads every
+  vehicle model from the game itself at run time, grouped by the game's class (Sports, SUVs, Boats,
+  Helicopters, ...). The models are named by class and number; a `vehicles.txt` of your own in
+  `%LOCALAPPDATA%\palmline` still gives real names.
+
 ## v0.2.0 (2026-12-11)
 
 - **Release contents:** the release is now only `palmline.dll` and `palmline_core.dll`, built from the
