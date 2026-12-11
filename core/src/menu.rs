@@ -476,11 +476,59 @@ fn load(file: &str, kind: Kind, keep: impl Fn(&str, f32) -> bool) -> Vec<Entry> 
     v
 }
 
+/// Every vehicle model the game itself has, read from its model registry at run time (no file
+/// needed): grouped by the game's vehicle class and named by class and number.
+fn game_vehicles() -> Vec<Entry> {
+    use crate::mem::read;
+    static SEEN: Mutex<Vec<(u64, u8)>> = Mutex::new(Vec::new());
+    let cached = SEEN.lock().unwrap().clone();
+    if !cached.is_empty() {
+        return vehicle_entries(cached);
+    }
+    let Some(g) = crate::locate::find_game() else { return Vec::new() };
+    let mut found: Vec<(u64, u8)> = Vec::new();
+    for model in 0..0x4_0000u32 {
+        let Some(mi) = crate::spawn::model_info(&g, model) else { continue };
+        let (Some(hash), Some(class)) = (read::<u64>(mi + 0x60), crate::spawn::vehicle_class(&g, model)) else { continue };
+        if hash != 0 && VEHICLE_CLASSES.iter().any(|v| v.0 == class) {
+            found.push((hash, class));
+        }
+    }
+    const IS_MODEL_A_VEHICLE: u64 = 0xD218_24F5_CAB0_9D98;
+    let checked = crate::scriptthread::call(move || {
+        found.into_iter().filter(|&(h, _)| crate::scriptthread::native(IS_MODEL_A_VEHICLE, &[h]).is_some_and(|r| r[0] & 0xff != 0)).collect::<Vec<_>>()
+    })
+    .unwrap_or_default();
+    *SEEN.lock().unwrap() = checked.clone();
+    let v = vehicle_entries(checked);
+    log!("menu: {} vehicles read from the game", v.len());
+    v
+}
+
+fn vehicle_entries(mut found: Vec<(u64, u8)>) -> Vec<Entry> {
+    found.sort_by_key(|&(h, c)| (VEHICLE_CLASSES.iter().position(|v| v.0 == c), h));
+    found.dedup_by_key(|f| f.0);
+    let mut count: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    found
+        .into_iter()
+        .filter_map(|(hash, class)| {
+            let group = VEHICLE_CLASSES.iter().find(|v| v.0 == class)?.1;
+            let n = count.entry(group).or_insert(0);
+            *n += 1;
+            let name = format!("{group} {n}");
+            Some(Entry { name: name.clone(), hash, size: 0.0, path: vec![group.to_string(), name] })
+        })
+        .collect()
+}
+
 fn load_all(m: &mut Menu) {
     let no_parts = |n: &str| !["_lod", "slod", "proxy", "_shad", "decal", "gi_"].iter().any(|k| n.contains(k));
     m.cats[0] = load("names.txt", Kind::Prop, |n, s| no_parts(n) && s > 0.05);
     m.cats[1] = load("names2.txt", Kind::Building, |n, s| no_parts(n) && s > 0.5);
     m.cats[2] = load("vehicles.txt", Kind::Vehicle, |_, _| true);
+    if m.cats[2].is_empty() {
+        m.cats[2] = game_vehicles();
+    }
     m.cats[3] = people();
     log!("menu: {} props, {} buildings, {} vehicles, {} people", m.cats[0].len(), m.cats[1].len(), m.cats[2].len(), m.cats[3].len());
 }
@@ -2726,6 +2774,15 @@ pub fn remove() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn vehicle_entries_group_by_class_and_number() {
+        let v = super::vehicle_entries(vec![(0x30, 6), (0x10, 0), (0x20, 6), (0x20, 6), (0x40, 250)]);
+        let names: Vec<&str> = v.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["Compacts 1", "Sports 1", "Sports 2"]);
+        assert_eq!(v[1].hash, 0x20);
+        assert_eq!(v[2].path, ["Sports", "Sports 2"]);
+    }
+
     #[test]
     fn clean_note_says_what_was_done() {
         assert_eq!(crate::spawn::clean_note(0, true), "no tracker, alarm off");
