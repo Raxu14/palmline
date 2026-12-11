@@ -84,7 +84,8 @@ F8 and F6 can be changed in Menu → Keys.
 
 ##  Tested on
 
-The larp launcher, v1.1.6: <https://github.com/gamingwithhomie/larp>
+- The larp launcher, v1.1.6: <https://github.com/gamingwithhomie/larp>
+- VODKA v0.5.5, with its `mods` folder beside `vodka.exe`: <https://github.com/skuza-oss/vodka>
 
 ##  Contributing
 
@@ -122,6 +123,7 @@ game's files. `cargo test --release --locked` must pass. Changes are listed in
   `mods\`, a `palmline_core.dll` do `mods\palmline\`.
 
 Testowane na launcherze larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
+Testowane też na VODKA v0.5.5 (folder `mods` obok `vodka.exe`): <https://github.com/skuza-oss/vodka>
 
 Zasady dla kontrybutorów są w `AGENTS.md`: każdy napis menu w każdym języku (`translations/`),
 nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
@@ -157,6 +159,7 @@ nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
   `mods\`, а `palmline_core.dll` — в `mods\palmline\`.
 
 Проверено на лаунчере larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
+Также проверено на VODKA v0.5.5 (папка `mods` рядом с `vodka.exe`): <https://github.com/skuza-oss/vodka>
 
 Правила для участников — в `AGENTS.md`: каждая строка меню на всех языках (`translations/`),
 название игры не пишем, ничего из файлов игры не коммитим.
