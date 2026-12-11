@@ -82,6 +82,14 @@ F8 and F6 can be changed in Menu → Keys.
   <img src="images/languages.png" alt="The Menu tab in English, Polish and Russian" width="100%">
 </p>
 
+##  What is in a release
+
+Only `palmline.dll` and `palmline_core.dll`, built with `cargo build --release --locked` from the tagged
+commit of this repository (`tools/package.py`); their SHA-256 is in `SHA256SUMS.txt` on the release.
+Nothing else is inside them: no game files, no data lists, no other program packed in. A few lists
+(prop names, vehicle names, ped models) are read from `%LOCALAPPDATA%\palmline` only if you put lists
+made from your own copy of the game there; without them those rows are shorter.
+
 ##  Tested on
 
 - The larp launcher, v1.1.6 and v1.2.3: <https://github.com/gamingwithhomie/larp>
@@ -120,6 +128,9 @@ game's files. `cargo test --release --locked` must pass. Changes are listed in
 - **Na dole:** liczba klatek gry (z logu launchera) i zużycie RAM.
 - **Pięć języków:** English, Polski, Русский, Türkçe, 中文 (zakładka Menu → Language).
 - **Sterowanie:** tabela klawiszy jest wyżej, w części angielskiej.
+- **Co jest w release:** tylko `palmline.dll` i `palmline_core.dll`, zbudowane `cargo build --release
+  --locked` z oznaczonego commita tego repo (sumy SHA-256 w `SHA256SUMS.txt`). W środku nie ma plików
+  gry, list danych ani innego programu.
 - **Pobieranie:** z [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` do
   `mods\`, a `palmline_core.dll` do `mods\palmline\`.
 
@@ -157,6 +168,9 @@ nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
 - **Внизу:** частота кадров игры (из лога лаунчера) и расход RAM.
 - **Пять языков:** English, Polski, Русский, Türkçe, 中文 (вкладка Menu → Language).
 - **Управление:** таблица клавиш — выше, в английской части.
+- **Что в релизе:** только `palmline.dll` и `palmline_core.dll`, собранные `cargo build --release
+  --locked` из отмеченного коммита этого репозитория (SHA-256 в `SHA256SUMS.txt`). Внутри нет файлов
+  игры, списков данных и других программ.
 - **Скачать:** в [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` — в
   `mods\`, а `palmline_core.dll` — в `mods\palmline\`.
 
