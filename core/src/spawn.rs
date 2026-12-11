@@ -723,9 +723,13 @@ pub fn spawn_vehicle_real(g: &Game, model: u32, world: [f32; 3], dir: [f32; 2]) 
     crate::gamethread::call(move || request_archetype(&g, model));
     if !vehicle_model_ready(&g, model) {
         let t = std::time::Instant::now();
+        let mut asked = std::time::Instant::now();
         while !vehicle_model_ready(&g, model) && t.elapsed() < std::time::Duration::from_secs(20) {
-            crate::gamethread::call(move || request_archetype(&g, model));
-            if !crate::nap(std::time::Duration::from_millis(500)) {
+            if asked.elapsed() >= std::time::Duration::from_millis(500) {
+                crate::gamethread::call(move || request_archetype(&g, model));
+                asked = std::time::Instant::now();
+            }
+            if !crate::nap(std::time::Duration::from_millis(50)) {
                 break;
             }
         }
