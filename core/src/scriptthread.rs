@@ -151,7 +151,9 @@ fn elected() -> bool {
     let Ok(mut seen) = ELECTED_SEEN.try_lock() else { return false };
     let now = std::time::Instant::now();
     let cur = ELECTED.load(Ordering::SeqCst);
-    if cur == id || cur == u64::MAX || seen.is_none_or(|t| now - t > Duration::from_secs(1)) {
+    // A script thread that sleeps (many tick only every few hundred ms) is left after 100 ms for one
+    // that ticks every frame, so a queued call waits a frame, not up to a second.
+    if cur == id || cur == u64::MAX || seen.is_none_or(|t| now - t > Duration::from_millis(100)) {
         if cur != id {
             log!("scriptthread: running in game script thread {id}");
         }
