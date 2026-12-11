@@ -69,11 +69,15 @@ fn regions() -> Vec<u64> {
     out
 }
 
+/// The game's image in this process. It does not move once mapped, so the search (which walks the
+/// whole address space when the image is not a module) runs only until it succeeds once.
 pub fn find_game() -> Option<Game> {
-    modules()
-        .into_iter()
-        .chain(regions())
-        .find_map(|base| identify(base).map(|build| Game { base, build }))
+    static FOUND: std::sync::OnceLock<Game> = std::sync::OnceLock::new();
+    if let Some(g) = FOUND.get() {
+        return Some(*g);
+    }
+    let g = modules().into_iter().chain(regions()).find_map(|base| identify(base).map(|build| Game { base, build }))?;
+    Some(*FOUND.get_or_init(|| g))
 }
 
 #[cfg(test)]
