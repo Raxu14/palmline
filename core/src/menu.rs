@@ -757,7 +757,7 @@ pub(crate) fn spawn_entry(g: &Game, kind: Kind, name: &str, hash: u64, size: f32
         let at = [centre[0], centre[1], p[2] - 1.0 - bottom + 0.05];
         let dir = [-f[1], f[0]];
         if let Some(v) = crate::spawn::spawn_vehicle_real(g, model, at, dir) {
-            crate::nap(std::time::Duration::from_millis(1500));
+            crate::nap(std::time::Duration::from_millis(600));
             crate::spawn::vehicle_to_world(g, v, at, dir);
             let note = crate::spawn::clean_spawned(g, v);
             return format!("spawned {name} (drivable; {note})");
@@ -1481,7 +1481,7 @@ pub fn tick(g: &Game) {
             OPEN.store(m.open, Ordering::Relaxed);
             end_search(&mut m);
             KEYS.lock().unwrap().clear();
-            if m.open && m.cats[0].is_empty() {
+            if m.open && m.cats.iter().all(Vec::is_empty) {
                 load_all(&mut m);
             }
             if m.rows.is_empty() {
@@ -2655,7 +2655,7 @@ pub fn remote(what: &str) -> String {
             m.open = what == "open";
             OPEN.store(m.open, Ordering::Relaxed);
             end_search(&mut m);
-            if m.open && m.cats[0].is_empty() {
+            if m.open && m.cats.iter().all(Vec::is_empty) {
                 load_all(&mut m);
             }
             if m.rows.is_empty() {
