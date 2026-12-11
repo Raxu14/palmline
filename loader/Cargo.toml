@@ -8,8 +8,5 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib"]
 
-[features]
-embed = []
-
 [dependencies]
 windows-sys.workspace = true

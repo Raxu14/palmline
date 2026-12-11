@@ -68,58 +68,6 @@ fn load(dir: &Path, src: &Path, live: &Path, n: u32) -> Result<Loaded, String> {
     Ok(Loaded { module, stop })
 }
 
-#[cfg(feature = "embed")]
-const EMBEDDED_CORE: Option<&[u8]> = Some(include_bytes!(env!("PALMLINE_CORE")));
-#[cfg(not(feature = "embed"))]
-const EMBEDDED_CORE: Option<&[u8]> = None;
-
-const OLD_FILES: [(&str, &str); 10] = [
-    ("names.txt", "49d1d561dc6651d12a9fc18cc3b70445f853e07218b9c76b3feccc016b92bf6a"),
-    ("names2.txt", "5f401dcde7ddeaeb5432992ddb142ccb48bc8990eb2f6517118cab04466e7bd2"),
-    ("vehicles.txt", "d07a54b7bc494d4d4ff9fad0884eac618d133e70c2bd4ff60b1184435a637c54"),
-    ("props.txt", "746736901dc28f0df4e039464ca62ae581c14dc8304e5b4e4d922dfd1e9241ec"),
-    ("vehicle-names.txt", "ff8dd1fc8db062daad4d85660f71edfed3b5d3f53efd6fe3bb632fd25114a245"),
-    ("property-names.tsv", "f5710e7a3dac40aed1d310b1e828bb8fd195aeb65caf14bea1b12c1edd2eebb5"),
-    ("liveries.tsv", "983b5a08d064e381bb3d9603f4e2adb71075d41393a4448704880dffd0bd41db"),
-    ("unique-variants.tsv", "db6e584309a938dd2a5550b67db577bbf7f507c63296462c9d5c44e8bb9c048f"),
-    ("vehicle-presets.tsv", "f948a69ee9b43ea6d22d4de4b367dcf7367bb0a03fa1d0d205410160ef71fd20"),
-    ("README.txt", "7b042c638b901e1eb889d7d2493acaec013a896bfe0bbb7f428fc28f6064bd95"),
-];
-
-fn sha256(p: &Path) -> Option<String> {
-    use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
-    let data = std::fs::read(p).ok()?;
-    let mut out = [0u8; 32];
-    let st = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, std::ptr::null(), 0, data.as_ptr(), data.len() as u32, out.as_mut_ptr(), 32) };
-    (st == 0).then(|| out.iter().map(|b| format!("{b:02x}")).collect())
-}
-
-fn clean_old_install(dir: &Path) {
-    let home = dir.join("palmline");
-    let mut gone = Vec::new();
-    let mut remove = |p: PathBuf| {
-        if std::fs::remove_file(&p).is_ok() {
-            gone.push(p.display().to_string());
-        }
-    };
-    for (name, sum) in OLD_FILES {
-        for p in [dir.join(name), home.join(name)] {
-            if sha256(&p).as_deref() == Some(sum) {
-                remove(p);
-            }
-        }
-    }
-    remove(home.join("palmline_core.dll"));
-    let log_file = dir.join("palmline.log");
-    if std::fs::read_to_string(&log_file).is_ok_and(|t| t.lines().next().is_some_and(|l| l.starts_with('[') && l.contains("] loader: "))) {
-        remove(log_file);
-    }
-    if !gone.is_empty() {
-        let _ = std::fs::create_dir_all(&home);
-        log(&home, &format!("removed files of an earlier release: {}", gone.join(", ")));
-    }
-}
-
 fn writable(dir: &Path) -> bool {
     let probe = dir.join(format!(".write-{}", std::process::id()));
     let ok = std::fs::create_dir_all(dir).is_ok() && std::fs::write(&probe, b"").is_ok();
@@ -172,9 +120,6 @@ fn run(me: PathBuf) {
         log(&dir, &format!("{} stays idle: another palmline already runs in this process", me.display()));
         return;
     }
-    if EMBEDDED_CORE.is_some() {
-        clean_old_install(&dll_dir);
-    }
     let live = std::env::temp_dir().join("palmline-live");
     let _ = std::fs::create_dir_all(&live);
     if let Ok(old) = std::fs::read_dir(&live) {
@@ -182,14 +127,7 @@ fn run(me: PathBuf) {
             let _ = std::fs::remove_file(e.path());
         }
     }
-    let src = match EMBEDDED_CORE {
-        Some(bytes) => {
-            let p = live.join(format!("core-{}-embedded.dll", std::process::id()));
-            let _ = std::fs::write(&p, bytes);
-            p
-        }
-        None => core_path(&dll_dir),
-    };
+    let src = core_path(&dll_dir);
     log(&dir, &format!("watching {}", src.display()));
     let request = dir.join("unload.request");
     let _ = std::fs::remove_file(&request);
@@ -237,26 +175,6 @@ fn run(me: PathBuf) {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn clean_old_install_removes_only_shipped_bytes() {
-        let Ok(data) = std::env::var("PALMLINE_DATA") else { return };
-        let dir = std::env::temp_dir().join(format!("ws-clean-{}", std::process::id()));
-        let home = dir.join("palmline");
-        std::fs::create_dir_all(&home).unwrap();
-        std::fs::copy(std::path::Path::new(&data).join("names.txt"), dir.join("names.txt")).unwrap();
-        std::fs::copy(std::path::Path::new(&data).join("liveries.tsv"), home.join("liveries.tsv")).unwrap();
-        std::fs::write(dir.join("vehicles.txt"), "another mod's file").unwrap();
-        std::fs::write(dir.join("README.txt"), "palmline (experimental) - edited").unwrap();
-        std::fs::write(home.join("palmline_core.dll"), "old core").unwrap();
-        std::fs::write(dir.join("palmline.log"), "[1.0] loader: watching x\n").unwrap();
-        std::fs::write(dir.join("other.log"), "[1.0] loader: not ours by name\n").unwrap();
-        super::clean_old_install(&dir);
-        assert!(!dir.join("names.txt").exists() && !home.join("liveries.tsv").exists());
-        assert!(dir.join("vehicles.txt").exists() && dir.join("README.txt").exists() && dir.join("other.log").exists());
-        assert!(!home.join("palmline_core.dll").exists() && !dir.join("palmline.log").exists());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     #[test]
     fn data_dir_migrates_once_and_keeps_dev() {
         let root = std::env::temp_dir().join(format!("ws-data-{}", std::process::id()));
