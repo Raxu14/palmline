@@ -10,6 +10,6 @@
 /target
 *.exe
 *.rpf
-# game data lists (names, vehicles, ...): never in this repo, given to tools/package.py --data
+# game data lists (names, vehicles, ...): never in this repo and never in a release
 *.tsv
 /research/
