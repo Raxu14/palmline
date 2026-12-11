@@ -84,8 +84,9 @@ F8 and F6 can be changed in Menu → Keys.
 
 ##  Tested on
 
-- The larp launcher, v1.1.6: <https://github.com/gamingwithhomie/larp>
+- The larp launcher, v1.1.6 and v1.2.3: <https://github.com/gamingwithhomie/larp>
 - VODKA v0.5.5, with its `mods` folder beside `vodka.exe`: <https://github.com/skuza-oss/vodka>
+- LarpCity loads `.dll` mods from `Larp\mods\` the same way, so Palmline should work there too; not tested yet: <https://github.com/larpcity/larp>
 
 ##  Contributing
 
@@ -122,8 +123,9 @@ game's files. `cargo test --release --locked` must pass. Changes are listed in
 - **Pobieranie:** z [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` do
   `mods\`, a `palmline_core.dll` do `mods\palmline\`.
 
-Testowane na launcherze larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
+Testowane na launcherze larp (v1.1.6 i v1.2.3): <https://github.com/gamingwithhomie/larp>
 Testowane też na VODKA v0.5.5 (folder `mods` obok `vodka.exe`): <https://github.com/skuza-oss/vodka>
+LarpCity ładuje mody `.dll` z `Larp\mods\` tak samo, więc Palmline powinien tam działać; jeszcze nie testowane: <https://github.com/larpcity/larp>
 
 Zasady dla kontrybutorów są w `AGENTS.md`: każdy napis menu w każdym języku (`translations/`),
 nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
@@ -158,8 +160,9 @@ nazwy gry nie piszemy, niczego z plików gry nie commitujemy.
 - **Скачать:** в [Releases](https://github.com/Raxu14/palmline/releases/latest): `palmline.dll` — в
   `mods\`, а `palmline_core.dll` — в `mods\palmline\`.
 
-Проверено на лаунчере larp (v1.1.6): <https://github.com/gamingwithhomie/larp>
+Проверено на лаунчере larp (v1.1.6 и v1.2.3): <https://github.com/gamingwithhomie/larp>
 Также проверено на VODKA v0.5.5 (папка `mods` рядом с `vodka.exe`): <https://github.com/skuza-oss/vodka>
+LarpCity загружает `.dll`-моды из `Larp\mods\` так же, поэтому Palmline должен работать и там; пока не проверено: <https://github.com/larpcity/larp>
 
 Правила для участников — в `AGENTS.md`: каждая строка меню на всех языках (`translations/`),
 название игры не пишем, ничего из файлов игры не коммитим.
